@@ -170,6 +170,30 @@ def h_bond(ops, J, K):
     return J * S + K * two_site_product(S, S)
 
 
+def chirality_terms(ops):
+    """[(coefficient, A, B, C)] with S_i·(S_j × S_k) = sum coefficient A_i B_j C_k (single-site A, B, C).
+
+    With S± = Sx ± i Sy, u·(v × w) = (i/2) [u+ (v- wz - vz w-) + u- (vz w+ - v+ wz) + uz (v+ w- - v- w+)]
+    for commuting (different-site) components. Every term conserves the total Sz, so this works in
+    dense and U1. :class:`SymSpin1` raises (S+ has no definite charge there).
+    """
+    if is_matrix_built(ops):
+        raise TypeError("chirality_terms: dense or U1 operator sets only")
+    Sz, Sp, Sm = ops.sz(), ops.sp(), ops.sm()
+    h = 0.5j
+    return [(h, Sp, Sm, Sz), (-h, Sp, Sz, Sm), (h, Sm, Sz, Sp), (-h, Sm, Sp, Sz), (h, Sz, Sp, Sm), (-h, Sz, Sm, Sp)]
+
+
+def chirality(ops):
+    """Three-site operator S_0·(S_1 × S_2), legs (out0, in0, out1, in1, out2, in2) (complex, Hermitian)."""
+    out = None
+    for c, A, B, C in chirality_terms(ops):
+        t = c * yastn.tensordot(yastn.tensordot(A, B, axes=((), ())), C, axes=((), ()))
+        out = t if out is None else out + t
+    I = ops.I()
+    return out + 0 * yastn.tensordot(yastn.tensordot(I, I, axes=((), ())), I, axes=((), ()))
+
+
 def quadrupole(ops):
     """Traceless quadrupole components (SPEC §2.2), as single-site operators.
 

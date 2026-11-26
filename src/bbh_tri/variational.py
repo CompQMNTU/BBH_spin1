@@ -24,7 +24,7 @@ import numpy as np
 import yastn
 import yastn.tn.fpeps as fpeps
 
-from . import lattice, measure, operators
+from . import measure, operators
 from .yastn_compat import DegenerateSVDWarning, exact_svd_backward, gap_safe_truncation, peps_to_dict, zeroed_pairs
 
 # Raised by a loss evaluation that cannot be trusted; the chain perturbs and retries (§6).
@@ -69,7 +69,7 @@ def energy(psi, env, ops, model):
     """(E/site, {class: mean bond energy}) without leaving the autograd graph (cf. measure.energy)."""
     e = measure.class_energies(psi, env, ops, model)
     n = len(psi.geometry.sites())
-    total = sum(len(lattice.bonds(psi.geometry, c)) / n * v for c, v in e.items())
+    total = sum(len(measure.class_terms(psi.geometry, c)) / n * v for c, v in e.items())
     return total.real if hasattr(total, "real") else total, e
 
 
@@ -197,7 +197,9 @@ class Chain:
         self.fd_check_every, self.fd_rtol, self._last_fd_step = fd_check_every, fd_rtol, None
         # max_sweeps only bounds the work (and, unrolled, the memory) per evaluation; it does not
         # change the fixed point, so a checkpoint may be resumed with another value
-        self.meta = {"model": dataclasses.asdict(model), "chi": chi, "ctm": _ctm_meta(self.ctm_fwd), "ad": ad,
+        # J_chi = 0 is left out, so checkpoints from before the J_chi option still resume
+        model_meta = {k: v for k, v in dataclasses.asdict(model).items() if not (k == "J_chi" and v == 0)}
+        self.meta = {"model": model_meta, "chi": chi, "ctm": _ctm_meta(self.ctm_fwd), "ad": ad,
                      "optimizer": repr(self.opt_kwargs),
                      "kept_degenerate": kept_degenerate, "geometry": repr(peps_to_dict(psi).get("geometry")),
                      "sites": [tuple(s) for s in self.sites], "shapes": [tuple(psi[s].get_shape()) for s in self.sites],
@@ -295,6 +297,10 @@ class Chain:
                                            f"(tolerance {tol:.2e}): (AD, FD) = {checks}")
             self._last_fd_step = entry["step"]
         entry["time"] = time.time() - t0
+        dev = self.params[0].device
+        if dev.type == "cuda":  # memory budget per step (peak since the last step)
+            entry["gpu_peak_gb"] = self.torch.cuda.max_memory_allocated(dev) / 1e9
+            self.torch.cuda.reset_peak_memory_stats(dev)
         self.history.append(entry)
         if self.log:
             self.log(f"step {entry['step']} E={entry['energy']:.10f} |g|={g:.2e} evals={entry['evals']} "
@@ -508,7 +514,8 @@ def validate(psi, model, chis, corner_tol=1e-10, max_sweeps=500, eps_multiplet=1
     CTM truncation keeps multiplets whole (``gap_safe_truncation``), so the effective chi can be a
     little below the nominal one. Returns {"energies": {chi: E}, "class_energies": {chi: {...}},
     "ctm_converged": {chi: bool}, "order": {site: (m, |Q|)} at the largest chi, "c3_spread": max - min
-    of the h/v/d class energies at the largest chi}.
+    of the h/v/d class energies at the largest chi, "chirality": ``measure.chirality_summary`` at
+    the largest chi (None for U1xU1, Z2xZ2)}.
     """
     ops = operators.spin1(psi[psi.sites()[0]].config.sym.SYM_ID)
     out = {"energies": {}, "class_energies": {}, "ctm_converged": {}}
@@ -521,4 +528,5 @@ def validate(psi, model, chis, corner_tol=1e-10, max_sweeps=500, eps_multiplet=1
     nn = [by_class[c] for c in ("h", "v", "d") if c in by_class]
     out["c3_spread"] = max(nn) - min(nn)
     out["order"] = {tuple(s): tuple(map(float, v)) for s, v in measure.order_parameters(psi, env, ops).items()}
+    out["chirality"] = measure.chirality_summary(measure.chirality(psi, env, ops))
     return out
