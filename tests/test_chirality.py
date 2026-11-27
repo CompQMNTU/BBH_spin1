@@ -52,7 +52,8 @@ def position(site):
 def ccw(sites):
     """Whether three sites are in counterclockwise order in the plane."""
     p0, p1, p2 = map(position, sites)
-    return np.cross(p1 - p0, p2 - p0) > 0
+    (ax, ay), (bx, by) = p1 - p0, p2 - p0  # z of the 2D cross product (np.cross on 2-vectors raises in numpy >= 2.5)
+    return ax * by - ay * bx > 0
 
 
 def bond_matrix(J, K):

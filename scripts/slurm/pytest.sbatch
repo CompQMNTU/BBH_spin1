@@ -16,7 +16,7 @@ export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 CUDA_DEVICE_OR
 echo "node $(hostname) at $(date -Is), commit $(git rev-parse --short HEAD)"
 uv sync --extra cuda
 rc=0
-uv run --no-sync --extra cuda pytest -q -x || rc=$?
+uv run --no-sync --extra cuda pytest -q || rc=$?
 uv run --no-sync --extra cuda pytest -q -m slow ${SELECT:-tests/test_chirality.py} || rc=$?
 echo "done at $(date -Is), rc=$rc"
 exit $rc
