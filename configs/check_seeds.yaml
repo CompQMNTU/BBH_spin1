@@ -4,7 +4,8 @@
 #   A  theta = 0, J2 = 0.3: stripe vs 120° (classical threshold J2 = 1/8)
 #   B  K/J = 0.5, J2/J = 0.3 (theta = 0.1476 pi, J2 = 0.268): large-S tetrahedral region (J2 > J/8 - 5K/48)
 #   C  theta = 0.194 pi, J2 = 0.082: the 120° -> AFQ window
-# 4-sublattice seeds run on the (2, 2) cell (unrolled AD only); 3-sublattice seeds on sqrt3.
+# 4-sublattice seeds run on the (2, 2) cell (unrolled AD only); 3-sublattice seeds on sqrt3 as plain product
+# seeds (padded to D): bp: evolution with J2 needs NNN gates, which sqrt3 cannot route.
 # Entry 14 measures the time and GPU memory per step of the (2, 2) cell at D = 4 (no validation).
 task: variational
 sym: dense
@@ -18,16 +19,16 @@ cell: sqrt3
 runs:
   - {theta_over_pi: 0.0, J2: 0.3, D: 2, seed: "bp:STRIPE", cell: patch, cell_dims: [2, 2], out: results/check_seeds/A_STRIPE_D2}
   - {theta_over_pi: 0.0, J2: 0.3, D: 3, seed: "bp:STRIPE", cell: patch, cell_dims: [2, 2], out: results/check_seeds/A_STRIPE_D3}
-  - {theta_over_pi: 0.0, J2: 0.3, D: 2, seed: "bp:AFM3_120", out: results/check_seeds/A_AFM3_D2}
-  - {theta_over_pi: 0.0, J2: 0.3, D: 3, seed: "bp:AFM3_120", out: results/check_seeds/A_AFM3_D3}
+  - {theta_over_pi: 0.0, J2: 0.3, D: 2, seed: "AFM3_120", out: results/check_seeds/A_AFM3_D2}
+  - {theta_over_pi: 0.0, J2: 0.3, D: 3, seed: "AFM3_120", out: results/check_seeds/A_AFM3_D3}
   - {theta_over_pi: 0.1476, J2: 0.268, D: 2, seed: "bp:TETRA", cell: patch, cell_dims: [2, 2], out: results/check_seeds/B_TETRA_D2}
   - {theta_over_pi: 0.1476, J2: 0.268, D: 3, seed: "bp:TETRA", cell: patch, cell_dims: [2, 2], out: results/check_seeds/B_TETRA_D3}
   - {theta_over_pi: 0.1476, J2: 0.268, D: 3, seed: "bp:STRIPE", cell: patch, cell_dims: [2, 2], out: results/check_seeds/B_STRIPE_D3}
-  - {theta_over_pi: 0.1476, J2: 0.268, D: 3, seed: "bp:AFM3", out: results/check_seeds/B_AFM3_D3}
-  - {theta_over_pi: 0.194, J2: 0.082, D: 2, seed: "bp:AFM3", out: results/check_seeds/C_AFM3_D2}
-  - {theta_over_pi: 0.194, J2: 0.082, D: 3, seed: "bp:AFM3", out: results/check_seeds/C_AFM3_D3}
-  - {theta_over_pi: 0.194, J2: 0.082, D: 2, seed: "bp:AFQ", out: results/check_seeds/C_AFQ_D2}
-  - {theta_over_pi: 0.194, J2: 0.082, D: 3, seed: "bp:AFQ", out: results/check_seeds/C_AFQ_D3}
+  - {theta_over_pi: 0.1476, J2: 0.268, D: 3, seed: "AFM3", out: results/check_seeds/B_AFM3_D3}
+  - {theta_over_pi: 0.194, J2: 0.082, D: 2, seed: "AFM3", out: results/check_seeds/C_AFM3_D2}
+  - {theta_over_pi: 0.194, J2: 0.082, D: 3, seed: "AFM3", out: results/check_seeds/C_AFM3_D3}
+  - {theta_over_pi: 0.194, J2: 0.082, D: 2, seed: "AFQ", out: results/check_seeds/C_AFQ_D2}
+  - {theta_over_pi: 0.194, J2: 0.082, D: 3, seed: "AFQ", out: results/check_seeds/C_AFQ_D3}
   - {theta_over_pi: 0.194, J2: 0.082, D: 2, seed: "bp:TETRA", cell: patch, cell_dims: [2, 2], out: results/check_seeds/C_TETRA_D2}
   - {theta_over_pi: 0.194, J2: 0.082, D: 3, seed: "bp:TETRA", cell: patch, cell_dims: [2, 2], out: results/check_seeds/C_TETRA_D3}
   - {theta_over_pi: 0.1476, J2: 0.268, D: 4, seed: "bp:TETRA", cell: patch, cell_dims: [2, 2], max_steps: 5, validate: false,
