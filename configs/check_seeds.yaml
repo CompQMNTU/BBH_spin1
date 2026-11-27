@@ -6,7 +6,8 @@
 #   C  theta = 0.194 pi, J2 = 0.082: the 120° -> AFQ window
 # 4-sublattice seeds run on the (2, 2) cell (unrolled AD only); 3-sublattice seeds on sqrt3 as plain product
 # seeds (padded to D): bp: evolution with J2 needs NNN gates, which sqrt3 cannot route.
-# Entry 14 measures the time and GPU memory per step of the (2, 2) cell at D = 4 (no validation).
+# Entry 14 measures the time and GPU memory per step of the (2, 2) cell at D = 4 (no validation; plain
+# product seed, since the BP seed on (2, 2) at D = 4 needs > 1.3 h per tau).
 task: variational
 sym: dense
 device: cuda:0
@@ -31,5 +32,5 @@ runs:
   - {theta_over_pi: 0.194, J2: 0.082, D: 3, seed: "AFQ", out: results/check_seeds/C_AFQ_D3}
   - {theta_over_pi: 0.194, J2: 0.082, D: 2, seed: "bp:TETRA", cell: patch, cell_dims: [2, 2], out: results/check_seeds/C_TETRA_D2}
   - {theta_over_pi: 0.194, J2: 0.082, D: 3, seed: "bp:TETRA", cell: patch, cell_dims: [2, 2], out: results/check_seeds/C_TETRA_D3}
-  - {theta_over_pi: 0.1476, J2: 0.268, D: 4, seed: "bp:TETRA", cell: patch, cell_dims: [2, 2], max_steps: 5, validate: false,
+  - {theta_over_pi: 0.1476, J2: 0.268, D: 4, seed: "TETRA", cell: patch, cell_dims: [2, 2], max_steps: 5, validate: false,
      out: results/check_seeds/budget_TETRA_D4}
