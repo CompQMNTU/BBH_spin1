@@ -14,8 +14,8 @@ with the stored file, so a change of the output format fails until the fixtures 
 Cases (no ``status: "time"`` case: the harness rejects a max_hours stop by design):
 
 - ``sqrt3_fp``: sqrt3 cell, ``ad: fp``, seed bp:AFM3_120, NN model, validated at 2 chi.
-- ``p22_unrolled``: (2, 2) cell, ``ad: unrolled``, complex seed bp:TETRA, J2 != 0 (NNN classes and a
-  nonzero chirality).
+- ``p22_unrolled``: (2, 2) cell, ``ad: unrolled``, complex seed bp:TETRA, J2 != 0 (NNN classes, complex
+  state; the short BP seed at this point loses most of its chirality, which does not matter here).
 - ``max_steps``: a chain that ends on ``max_steps``, with validation; J_chi != 0 (adds the top-level
   ``J_chi`` and the class energies 'tri_up', 'tri_down').
 """

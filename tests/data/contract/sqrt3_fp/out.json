@@ -1,0 +1,247 @@
+{
+ "task": "variational",
+ "theta_over_pi": 0.0,
+ "J2": 0.0,
+ "K2": 0.0,
+ "D": 2,
+ "sym": "dense",
+ "cell": {
+  "type": "TriangularLattice",
+  "dims": [
+   3,
+   3
+  ],
+  "unique_sites": 3,
+  "boundary": "infinite"
+ },
+ "seed": "bp:AFM3_120",
+ "seed_provenance": null,
+ "chi_stages": [
+  8
+ ],
+ "chi_opt": 8,
+ "status": "max_steps",
+ "stages": [
+  {
+   "chi": 8,
+   "status": "max_steps",
+   "steps": 3,
+   "session": 0,
+   "energy_opt": -1.791562757505603
+  }
+ ],
+ "energy_opt": -1.791562757505603,
+ "options": {
+  "task": "variational",
+  "threads": 1,
+  "J2": 0.0,
+  "K2": 0.0,
+  "J_chi": 0.0,
+  "theta_over_pi": 0.0,
+  "D": 2,
+  "seed": "bp:AFM3_120",
+  "out": "/tmp/contract_sqrt3_fp_hrr49apw/sqrt3_fp/out",
+  "sym": "dense",
+  "cell": "sqrt3",
+  "cell_dims": null,
+  "chi": 8,
+  "max_steps": 3,
+  "noise": 0.001,
+  "rng": 0,
+  "max_sweeps": 40,
+  "ad": "fp",
+  "device": "cpu",
+  "max_hours": null,
+  "tol_E": 1e-08,
+  "tol_grad": 1e-06,
+  "stall_window": 5,
+  "stall_min_evals": 25,
+  "stall_gain": 2e-08,
+  "validate": true,
+  "validate_chi": [
+   4,
+   8
+  ],
+  "validate_reserve_hours": 0,
+  "schedule": [
+   0.1
+  ]
+ },
+ "metadata": {
+  "git": "22352c0e4683288fef7e32ac78b9bb9a6b0ccad1",
+  "git_dirty": false,
+  "bbh_tri": "0.1.0",
+  "yastn": "1.6.2.dev320+g7ed8ad0e6",
+  "torch": "2.14.1+cu126",
+  "numpy": "2.5.4",
+  "python": "3.14.3",
+  "host": "hgpn01",
+  "time": "2026-11-30T15:01:48+00:00",
+  "threads": "1"
+ },
+ "init": {
+  "seed": "bp:AFM3_120",
+  "noise": 0.001,
+  "rng": 0,
+  "schedule": [
+   0.1
+  ],
+  "cell": "sqrt3",
+  "cell_dims": null
+ },
+ "sessions": [
+  {
+   "git": "22352c0e4683288fef7e32ac78b9bb9a6b0ccad1",
+   "git_dirty": false,
+   "bbh_tri": "0.1.0",
+   "yastn": "1.6.2.dev320+g7ed8ad0e6",
+   "torch": "2.14.1+cu126",
+   "numpy": "2.5.4",
+   "python": "3.14.3",
+   "host": "hgpn01",
+   "time": "2026-11-30T15:01:48+00:00",
+   "threads": "1",
+   "options": {
+    "task": "variational",
+    "threads": 1,
+    "J2": 0.0,
+    "K2": 0.0,
+    "J_chi": 0.0,
+    "theta_over_pi": 0.0,
+    "D": 2,
+    "seed": "bp:AFM3_120",
+    "out": "/tmp/contract_sqrt3_fp_hrr49apw/sqrt3_fp/out",
+    "sym": "dense",
+    "cell": "sqrt3",
+    "cell_dims": null,
+    "chi": 8,
+    "max_steps": 3,
+    "noise": 0.001,
+    "rng": 0,
+    "max_sweeps": 40,
+    "ad": "fp",
+    "device": "cpu",
+    "max_hours": null,
+    "tol_E": 1e-08,
+    "tol_grad": 1e-06,
+    "stall_window": 5,
+    "stall_min_evals": 25,
+    "stall_gain": 2e-08,
+    "validate": true,
+    "validate_chi": [
+     4,
+     8
+    ],
+    "validate_reserve_hours": 0,
+    "schedule": [
+     0.1
+    ]
+   }
+  }
+ ],
+ "wall_time": 22.49867010116577,
+ "history": [
+  {
+   "step": 1,
+   "energy": -1.7886486407748738,
+   "class_energies": {
+    "h": -0.6038884987481058,
+    "v": -0.6043583129727127,
+    "d": -0.5804018290540554
+   },
+   "grad_norm": 0.07790869870154354,
+   "evals": 3,
+   "zeroed_pairs": 0,
+   "zeroed_grad": false,
+   "ctm_sweeps": [],
+   "time": 9.01121187210083,
+   "chi": 8
+  },
+  {
+   "step": 2,
+   "energy": -1.7893708922482743,
+   "class_energies": {
+    "h": -0.6046375282579007,
+    "v": -0.6049365338266431,
+    "d": -0.5797968301637303
+   },
+   "grad_norm": 0.06300615350531084,
+   "evals": 1,
+   "zeroed_pairs": 0,
+   "zeroed_grad": false,
+   "ctm_sweeps": [],
+   "time": 3.1145412921905518,
+   "chi": 8
+  },
+  {
+   "step": 3,
+   "energy": -1.791562757505603,
+   "class_energies": {
+    "h": -0.6074899925600864,
+    "v": -0.6070982213469931,
+    "d": -0.5769745435985234
+   },
+   "grad_norm": 0.038287650277823944,
+   "evals": 1,
+   "zeroed_pairs": 0,
+   "zeroed_grad": false,
+   "ctm_sweeps": [],
+   "time": 3.16160249710083,
+   "chi": 8
+  }
+ ],
+ "validation": {
+  "energies": {
+   "4": -1.791565253356035,
+   "8": -1.791558996988345
+  },
+  "class_energies": {
+   "4": {
+    "h": -0.6074905674463708,
+    "v": -0.6070987138247,
+    "d": -0.5769759720849641
+   },
+   "8": {
+    "h": -0.6074877931139758,
+    "v": -0.6070960145408183,
+    "d": -0.5769751893335507
+   }
+  },
+  "ctm_converged": {
+   "4": true,
+   "8": true
+  },
+  "c3_spread": 0.030512603780425085,
+  "order": {
+   "(0, 0)": [
+    0.8821661245724804,
+    0.3913861624231996
+   ],
+   "(0, 1)": [
+    0.8823741621223019,
+    0.3915533430181632
+   ],
+   "(0, 2)": [
+    0.8822733837308079,
+    0.39150737977622896
+   ]
+  },
+  "chirality": {
+   "up": {
+    "(0, 0)": 0.0,
+    "(0, 1)": 0.0,
+    "(0, 2)": 0.0
+   },
+   "down": {
+    "(0, 0)": 0.0,
+    "(0, 1)": 0.0,
+    "(0, 2)": 0.0
+   },
+   "mean_up": 0.0,
+   "mean_down": 0.0,
+   "mean": 0.0,
+   "mean_abs": 0.0,
+   "convention": "S_i.(S_j x S_k), sites counterclockwise; up (r,c),(r,c+1),(r+1,c); down (r,c+1),(r+1,c+1),(r+1,c); plane: step (0,1) = (1,0), step (1,0) = (1/2,sqrt3/2)"
+  }
+ }
+}

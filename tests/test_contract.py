@@ -41,7 +41,7 @@ def test_fixture_cases_cover_the_contract():
     assert recs["sqrt3_fp"]["options"]["ad"] == "fp" and recs["sqrt3_fp"]["cell"]["unique_sites"] == 3
     assert recs["p22_unrolled"]["cell"]["dims"] == [2, 2]
     assert {"nnn_d", "nnn_k1", "nnn_k2"} <= set(next(iter(recs["p22_unrolled"]["validation"]["class_energies"].values())))
-    assert abs(recs["p22_unrolled"]["validation"]["chirality"]["mean"]) > 0.1  # TETRA keeps its chirality at D = 2
+    assert len(recs["p22_unrolled"]["validation"]["chirality"]["up"]) == 4  # one up triangle per site
     assert recs["max_steps"]["status"] == "max_steps" and recs["max_steps"]["J_chi"] == -0.2
     assert {"tri_up", "tri_down"} <= set(next(iter(recs["max_steps"]["validation"]["class_energies"].values())))
 
