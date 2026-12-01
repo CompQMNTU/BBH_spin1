@@ -17,6 +17,13 @@ symmetric ones must already be at D), ``bp`` (random product state evolved at D,
 ``bp:NAME`` (product seed NAME = FM, FQ, AFQ, SU3, AFM3, AFM3_120 evolved at D; AFM3 =
 ``states.afm3_vectors`` at the run's couplings, AFM3_120 = the 120° coherent state), ``bp:PATH`` (saved state evolved
 at D: grows or truncates its bonds), ``random`` or NAME (product state, padded; dense only).
+4-sublattice seeds (``states.FOUR_SUBLATTICE``: STRIPE = STRIPE_H, STRIPE_V, STRIPE_D, TETRA) need a
+patch cell with even dims (``cell: patch, cell_dims: [2, 2]``; STRIPE_H only needs an even row count,
+STRIPE_V an even column count) and, with it, ``ad: unrolled``. TETRA is complex.
+
+Complex states: a seed with complex entries (TETRA, or a saved complex state) stays complex, and with
+``J_chi`` != 0 every seed is made complex (the chirality term is complex; a real state cannot carry
+chirality).
 """
 
 import json
@@ -30,8 +37,9 @@ from . import io
 # ---- options ------------------------------------------------------------------------------
 
 COMMON = {"task": None, "threads": 1}
-# NNN couplings (hamiltonian.Model); evolution with them needs a patch cell (lattice.gate_paths)
-NNN = {"J2": 0.0, "K2": 0.0}
+# NNN couplings (hamiltonian.Model); evolution with them needs a patch cell (lattice.gate_paths);
+# J_chi: scalar-chirality term (hamiltonian.Model), complex states
+NNN = {"J2": 0.0, "K2": 0.0, "J_chi": 0.0}
 
 VARIATIONAL = {**COMMON, **NNN, "theta_over_pi": None, "D": None, "seed": None, "out": None, "sym": "dense",
                "cell": "sqrt3", "cell_dims": None, "chi": None, "max_steps": 200, "noise": 1e-3, "rng": 0, "max_sweeps": 100,
@@ -82,12 +90,16 @@ def options(cfg, defaults, task):
 def model_of(o):
     """hamiltonian.Model from a task's options (theta_over_pi, J2, K2)."""
     from .hamiltonian import Model
-    return Model(np.pi * o["theta_over_pi"], J2=float(o["J2"]), K2=float(o["K2"]))
+    return Model(np.pi * o["theta_over_pi"], J2=float(o["J2"]), K2=float(o["K2"]), J_chi=float(o.get("J_chi", 0.0)))
 
 
 def model_id(o):
-    """The model part of a run's identity, as recorded in its results."""
-    return {"theta_over_pi": o["theta_over_pi"], "J2": float(o["J2"]), "K2": float(o["K2"])}
+    """The model part of a run's identity, as recorded in its results ('J_chi' only when nonzero,
+    so records and resume keys of runs without it are unchanged)."""
+    out = {"theta_over_pi": o["theta_over_pi"], "J2": float(o["J2"]), "K2": float(o["K2"])}
+    if float(o.get("J_chi", 0.0)):
+        out["J_chi"] = float(o["J_chi"])
+    return out
 
 
 def chi_list(chi, D):
@@ -106,7 +118,7 @@ def chi_list(chi, D):
 # ---- seeds --------------------------------------------------------------------------------
 
 def seed_state(spec, D, theta, sym="dense", noise=1e-3, rng=0, cell="sqrt3", schedule=None, cell_dims=None,
-               deadline=None, partial=None, partial_id=None, J2=0.0, K2=0.0):
+               deadline=None, partial=None, partial_id=None, J2=0.0, K2=0.0, J_chi=0.0):
     """Numpy-backend PEPS at bond dimension D from a seed spec (module docstring). ``cell``,
     ``cell_dims``: ``lattice.geometry`` arguments for product-state seeds (a saved state brings its
     own geometry).
@@ -118,10 +130,15 @@ def seed_state(spec, D, theta, sym="dense", noise=1e-3, rng=0, cell="sqrt3", sch
     from . import evolve, lattice, operators, states, variational as var
     from .hamiltonian import Model
 
-    def vectors(name):  # AFM3 depends on the couplings; the other product seeds are fixed
-        return states.afm3_vectors(Model(theta, J2=J2, K2=K2))[1] if name == "AFM3" else states.seed_vectors(name)
+    def product(name):  # AFM3 depends on the couplings; the other product seeds are fixed
+        if name == "AFM3":
+            return states.product_peps(geo, states.afm3_vectors(Model(theta, J2=J2, K2=K2))[1], ops)
+        vs, sub = states.seed_pattern(name)
+        return states.product_peps(geo, vs, ops, sublattice=sub if name in states.FOUR_SUBLATTICE else None)
 
-    ops = operators.spin1(sym)
+    name = spec[3:] if spec.startswith("bp:") else spec
+    cplx = J_chi != 0 or (name in states.FOUR_SUBLATTICE and np.iscomplexobj(states.seed_vectors(name)))
+    ops = operators.spin1(sym, **({"default_dtype": "complex128"} if cplx else {}))
     geo = None if os.path.exists(spec) or (spec.startswith("bp:") and os.path.exists(spec[3:])) \
         else lattice.geometry(cell, dims=cell_dims)
     if os.path.exists(spec):
@@ -136,9 +153,11 @@ def seed_state(spec, D, theta, sym="dense", noise=1e-3, rng=0, cell="sqrt3", sch
             psi, done = states.random_product_peps(geo, ops, seed=rng), 0
         else:
             src = spec[3:]
-            psi = io.load_state(src, ops.config) if os.path.exists(src) else states.product_peps(geo, vectors(src), ops)
+            psi = io.load_state(src, ops.config) if os.path.exists(src) else product(src)
             done = 0
-        res = evolve.evolve(psi, Model(theta, J2=J2, K2=K2), ops, D, schedule=taus[done:], deadline=deadline)
+        if J_chi:
+            psi = _complex(psi)
+        res = evolve.evolve(psi, Model(theta, J2=J2, K2=K2, J_chi=J_chi), ops, D, schedule=taus[done:], deadline=deadline)
         if res.timed_out:
             if partial is None:
                 raise ValueError("seed_state: a deadline needs a partial path to keep the evolution")
@@ -148,7 +167,9 @@ def seed_state(spec, D, theta, sym="dense", noise=1e-3, rng=0, cell="sqrt3", sch
     elif spec == "random":
         psi = states.random_product_peps(geo, ops, seed=rng)
     else:
-        psi = states.product_peps(geo, vectors(spec), ops)
+        psi = product(spec)
+    if J_chi:
+        psi = _complex(psi)
     dims = [d for s in psi.sites() for d in psi[s].get_shape()[:4]]
     if max(dims) > D:
         raise ValueError(f"seed has bond dimension {max(dims)} > D = {D} (use bp:PATH to truncate)")
@@ -162,12 +183,18 @@ def seed_state(spec, D, theta, sym="dense", noise=1e-3, rng=0, cell="sqrt3", sch
     return psi
 
 
+def _complex(psi):
+    """``psi`` with complex128 tensors (unchanged if they already are)."""
+    import yastn.tn.fpeps as fpeps
+    return fpeps.Peps(psi.geometry, tensors={s: psi[s].to(dtype="complex128") for s in psi.sites()})
+
+
 def run_seed(cfg):
     o = options(cfg, SEED, "seed")
     from . import measure, operators, evolve
     model = model_of(o)
     psi = seed_state(o["seed"], o["D"], model.theta, o["sym"], o["noise"], o["rng"], o["cell"], o["schedule"], o["cell_dims"],
-                     J2=model.J2, K2=model.K2)
+                     J2=model.J2, K2=model.K2, J_chi=model.J_chi)
     ops = operators.spin1(o["sym"])
     E, _ = measure.energy(psi, measure.ctm_env(psi, evolve.default_chi(o["D"])), ops, model)
     io.save_state(o["out"], psi)
@@ -272,7 +299,7 @@ def run_variational(cfg, log=print):
         else:
             partial = f"{out}.seed.pkl"  # an evolving seed cut by the deadline; resumed by the next run
             psi = (seed_state(o["seed"], D, theta, o["sym"], o["noise"], o["rng"], o["cell"], o["schedule"], o["cell_dims"],
-                              deadline=opt_deadline, partial=partial, J2=model.J2, K2=model.K2,
+                              deadline=opt_deadline, partial=partial, J2=model.J2, K2=model.K2, J_chi=model.J_chi,
                               partial_id={**run_info["init"], "D": D, **model_id(o), "sym": o["sym"]})
                    if k == 0 else io.load_state(_stage_checkpoint(out, chis, k - 1), np_config))
             if psi is None:
@@ -325,7 +352,8 @@ def run_variational(cfg, log=print):
                                    corr_rmax=int(o["corr_rmax"]))
         if len(done) == len(vchis):
             val = {key: {c: done[c][key][c] for c in vchis} for key in ("energies", "class_energies", "ctm_converged")}
-            val.update(c3_spread=done[vchis[-1]]["c3_spread"], order=done[vchis[-1]]["order"])
+            val.update(c3_spread=done[vchis[-1]]["c3_spread"], order=done[vchis[-1]]["order"],
+                       chirality=done[vchis[-1]]["chirality"])
             if "observables" in done[vchis[-1]]:
                 val["observables"] = done[vchis[-1]]["observables"]
             rec["validation_interim" if interim else "validation"] = {
@@ -426,7 +454,16 @@ def _result_point(path, chi):
     D = r.get("D")
     if D is None:
         raise ValueError(f"{path} does not record D")
-    return int(D), float(E), (r.get("theta_over_pi"), r.get("sym"), r.get("J2", 0.0), r.get("K2", 0.0))
+    # J_chi: records carry it only when nonzero (model_id), so older records read as 0
+    return int(D), float(E), (r.get("theta_over_pi"), r.get("sym"), r.get("J2", 0.0), r.get("K2", 0.0), r.get("J_chi", 0.0))
+
+
+def _model_record(m):
+    """Output model fields of an extrapolation; 'J_chi' only when nonzero (as in model_id)."""
+    rec = dict(zip(("theta_over_pi", "sym", "J2", "K2"), m[:4]))
+    if m[4]:
+        rec["J_chi"] = m[4]
+    return rec
 
 
 def run_extrapolate(cfg):
@@ -436,7 +473,7 @@ def run_extrapolate(cfg):
     files = [_result_point(p, o["chi"]) for p in (o["results"] or [])]
     models = {m for _, _, m in files}
     if len(models) > 1:  # one ladder per model and symmetry: SPEC §6 keeps U1xU1 and dense apart
-        raise ValueError(f"extrapolate: result files mix (theta_over_pi, sym, J2, K2) = {sorted(models, key=str)}")
+        raise ValueError(f"extrapolate: result files mix (theta_over_pi, sym, J2, K2, J_chi) = {sorted(models, key=str)}")
     pts += [(D, E) for D, E, _ in files]
     best = {}  # lowest energy per D (several seeds or restarts at one D: the best one counts)
     for D, E in pts:
@@ -445,7 +482,7 @@ def run_extrapolate(cfg):
         raise ValueError("extrapolate: give energies at two or more D (points: [[D, E], ...] and/or results: [json, ...])")
     Ds, Es = sorted(best), [best[D] for D in sorted(best)]
     rec = {"task": "extrapolate", "points": pts, "used": list(zip(Ds, Es)),
-           "model": dict(zip(("theta_over_pi", "sym", "J2", "K2"), models.pop())) if models else None, "all": ex.extrapolate(Ds, Es),
+           "model": _model_record(models.pop()) if models else None, "all": ex.extrapolate(Ds, Es),
            "subsets": {",".join(map(str, k)): v for k, v in ex.subsets(Ds, Es).items()}}
     if o["reference"] is not None:
         ref, err = (o["reference"] if isinstance(o["reference"], (list, tuple)) else (o["reference"], 0.0))
@@ -461,6 +498,8 @@ def run_extrapolate(cfg):
 
 def run_scan(cfg):
     o = options(cfg, SCAN, "scan")
+    if float(o["J_chi"]):
+        raise ValueError("task 'scan': J_chi is not supported (use seed / variational)")
     from . import scan
     return scan.run_scan(D=int(o["D"]), n_theta=int(o["n_theta"]), env=o["env"], out=o["out"], workers=int(o["workers"]),
                          schedule=o["schedule"], only_best=o["only_best"], from_dir=o["from_dir"], save_dir=o["save_dir"],

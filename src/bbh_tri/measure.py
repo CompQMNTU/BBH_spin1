@@ -20,6 +20,8 @@ from . import lattice, operators
 from .hamiltonian import energy_per_site
 
 RDM_CLASSES = ("h", "v", "d", "nnn_d")
+# energy pseudo-classes of the J_chi term (hamiltonian.Model): J_chi * mean chirality per triangle kind
+TRIANGLE_CLASSES = {"tri_up": "up", "tri_down": "down"}
 
 
 def ctm_env(psi, chi, corner_tol=1e-12, max_sweeps=200, truncation_f=None, return_info=False):
@@ -77,8 +79,48 @@ def bond_energy(psi, env, ops, bond, cls, J, K):
     return sum(c * env.measure_nsite_exact(A, B, sites=list(bond)) for c, A, B in terms)
 
 
+def triangle_chirality(env, ops, sites):
+    """<S_0·(S_1 × S_2)> for the three sites of a triangle (all inside one 2x2 window), in the
+    order given; complex in general (real part = the Hermitian expectation value)."""
+    return sum(c * env.measure_2x2(A, B, C, sites=list(sites)) for c, A, B, C in operators.chirality_terms(ops))
+
+
+def chirality(psi, env, ops):
+    """Scalar chirality per triangle, sites counterclockwise (``lattice.triangles``):
+    {'up': {anchor: chi}, 'down': {anchor: chi}} (real parts). None for operator sets without
+    ``operators.chirality_terms`` (U1xU1, Z2xZ2). A product state of spin-coherent states gives
+    n_0·(n_1 × n_2): 0 for collinear and coplanar (120°) states, +4/(3 sqrt3) on every triangle of
+    the TETRA seed."""
+    if operators.is_matrix_built(ops):
+        return None
+    return {kind: {s: float(np.real(triangle_chirality(env, ops, ts))) for s, ts in lattice.triangles(psi.geometry, kind)}
+            for kind in ("up", "down")}
+
+
+def chirality_summary(chi):
+    """JSON-ready record of :func:`chirality`: per-triangle values keyed by str(anchor) and the
+    means over the cell ('mean' over all triangles, 'mean_abs' of |chi|)."""
+    if chi is None:
+        return None
+    vals = [v for kind in ("up", "down") for v in chi[kind].values()]
+    return {"up": {str(tuple(s)): v for s, v in chi["up"].items()},
+            "down": {str(tuple(s)): v for s, v in chi["down"].items()},
+            "mean_up": float(np.mean(list(chi["up"].values()))), "mean_down": float(np.mean(list(chi["down"].values()))),
+            "mean": float(np.mean(vals)), "mean_abs": float(np.mean(np.abs(vals))),
+            "convention": "S_i.(S_j x S_k), sites counterclockwise; up (r,c),(r,c+1),(r+1,c); "
+                          "down (r,c+1),(r+1,c+1),(r+1,c); plane: step (0,1) = (1,0), step (1,0) = (1/2,sqrt3/2)"}
+
+
+def class_terms(geo, cls):
+    """Bonds of a bond class, or (anchor, sites) triangles of a pseudo-class in TRIANGLE_CLASSES."""
+    if cls in TRIANGLE_CLASSES:
+        return lattice.triangles(geo, TRIANGLE_CLASSES[cls])
+    return lattice.bonds(geo, cls)
+
+
 def class_energies(psi, env, ops, model):
-    """{class: mean bond energy} over the bonds of ``psi.geometry`` for every coupled class.
+    """{class: mean bond energy} over the bonds of ``psi.geometry`` for every coupled class, plus
+    'tri_up', 'tri_down' (J_chi times the mean chirality) when ``model.J_chi`` != 0.
 
     A class with no bonds on a finite patch (e.g. 'nnn_k2' on 2 rows) is left out.
     """
@@ -88,19 +130,24 @@ def class_energies(psi, env, ops, model):
         if not bs:
             continue
         out[cls] = sum(bond_energy(psi, env, ops, b, cls, J, K) for b in bs) / len(bs)
+    if model.has_chi:
+        for cls in TRIANGLE_CLASSES:
+            ts = class_terms(psi.geometry, cls)
+            if ts:
+                out[cls] = model.J_chi * sum(triangle_chirality(env, ops, t) for _, t in ts) / len(ts)
     return out
 
 
 def energy(psi, env, ops, model):
     """(E/site, {class: mean bond energy}); real parts.
 
-    Each class mean is weighted by its bonds per site. On the infinite lattice that weight is 1
-    (form (1) of the paper, :func:`hamiltonian.energy_per_site`); on a finite OBC patch it is
-    len(bonds) / len(sites) < 1, so E/site = (sum of all bond energies) / (number of sites).
+    Each class mean is weighted by its bonds (triangles) per site. On the infinite lattice that
+    weight is 1 (form (1) of the paper, :func:`hamiltonian.energy_per_site`); on a finite OBC patch
+    it is len(bonds) / len(sites) < 1, so E/site = (sum of all bond energies) / (number of sites).
     """
     e = {c: float(np.real(v)) for c, v in class_energies(psi, env, ops, model).items()}
     n = len(psi.geometry.sites())
-    w = {c: len(lattice.bonds(psi.geometry, c)) / n for c in e}
+    w = {c: len(class_terms(psi.geometry, c)) / n for c in e}
     return energy_per_site({c: w[c] * v for c, v in e.items()}), e
 
 

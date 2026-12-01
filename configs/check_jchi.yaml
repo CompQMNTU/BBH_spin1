@@ -1,0 +1,23 @@
+# J_chi path to a chiral state at the 120° -> AFQ window (theta = 0.194 pi, J2 = 0.082), sqrt3 cell.
+# Entries 2k: optimize with J_chi = -0.2 (k = 0, 1) or -1.0 (k = 2, 3) from the AFM3 product seed (made complex, padded); entries 2k+1: warm start
+# at J_chi = 0 from the result (J_chi = -1.0: from the last checkpoint .pt; those chains end on a CTM
+# failure). Run 2k before 2k+1 (scripts/slurm/check_seeds.sbatch with JCHI=1).
+task: variational
+sym: dense
+device: cuda:0
+ad: unrolled
+theta_over_pi: 0.194
+J2: 0.082
+max_steps: 150
+max_hours: 1.2
+validate_reserve_hours: 0.2
+max_sweeps: 50
+runs:
+  - {D: 2, J_chi: -0.2, seed: "AFM3", out: results/check_seeds/C_JCHI_D2}
+  - {D: 2, J_chi: 0.0, seed: results/check_seeds/C_JCHI_D2.pkl, out: results/check_seeds/C_JCHI_warm_D2}
+  - {D: 3, J_chi: -0.2, seed: "AFM3", out: results/check_seeds/C_JCHI_D3}
+  - {D: 3, J_chi: 0.0, seed: results/check_seeds/C_JCHI_D3.pkl, out: results/check_seeds/C_JCHI_warm_D3}
+  - {D: 2, J_chi: -1.0, seed: "AFM3", out: results/check_seeds/C_JCHI1_D2}
+  - {D: 2, J_chi: 0.0, seed: results/check_seeds/C_JCHI1_D2.pt, out: results/check_seeds/C_JCHI1_warm_D2}
+  - {D: 3, J_chi: -1.0, seed: "AFM3", out: results/check_seeds/C_JCHI1_D3}
+  - {D: 3, J_chi: 0.0, seed: results/check_seeds/C_JCHI1_D3.pt, out: results/check_seeds/C_JCHI1_warm_D3}

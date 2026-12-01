@@ -10,6 +10,14 @@ Spatial anisotropy (Niesen & Corboz, PRB 97, 245146, Sec. IV F): a_ij = 1 on the
 'v' and 'd'; here every NNN bond also connects different chains, so it is scaled too and
 J_anis = 0 still means decoupled chains. J_anis = 1 is the isotropic model; the paper uses
 0 <= J_anis <= 1.
+
+Optional scalar-chirality term (default 0, not scaled by J_anis):
+  + J_chi sum_triangles S_i·(S_j × S_k),
+over every up- and down-triangle with its sites in counterclockwise order (``lattice.triangles``).
+It breaks time reversal: it is a tool to prepare a chiral (complex) state, which is then
+warm-started at J_chi = 0 (Szasz, Wang, He, arXiv:2206.04087, used such a term on YC6). Its
+energy enters as the pseudo-classes 'tri_up' and 'tri_down' (J_chi times the mean chirality),
+one triangle of each kind per site.
 """
 
 from dataclasses import dataclass
@@ -25,10 +33,15 @@ class Model:
     J2: float = 0.0
     K2: float = 0.0
     J_anis: float = 1.0
+    J_chi: float = 0.0
 
     @property
     def has_nnn(self):
         return self.J2 != 0 or self.K2 != 0
+
+    @property
+    def has_chi(self):
+        return self.J_chi != 0
 
     def anisotropy(self, cls):
         """Bond-class prefactor: 1 on the chains ('h'), J_anis on every bond between chains."""

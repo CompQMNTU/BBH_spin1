@@ -47,7 +47,54 @@ def seed_vectors(kind):
         return (up, zero, down)
     if kind == "AFM3_120":  # 120° spin-coherent states in the xz plane (full moment); real
         return tuple(_rotate_y(2 * np.pi * k / 3) @ up for k in range(3))
+    if kind in FOUR_SUBLATTICE:
+        return _four_sublattice_vectors(kind)
     raise ValueError(f"unknown seed {kind!r}")
+
+
+# Seeds on the 4 sublattices of lattice.sublattice4 (cells with even dims, e.g. (2, 2)); see
+# seed_pattern. STRIPE_<c>: collinear |+1>/|-1> stripes (moment along z, Sz eigenstates, so also U1),
+# ordered at one M point; NN bonds of class c are ferromagnetic, the other two classes
+# antiferromagnetic (each site: 2 parallel, 4 antiparallel NN). STRIPE = STRIPE_H. TETRA: spin-coherent
+# states along the four tetrahedron directions (non-coplanar, full moment, order at all three M
+# points); complex: a real state in the canonical basis has <Sy> = 0 and zero scalar chirality.
+FOUR_SUBLATTICE = ("STRIPE", "STRIPE_H", "STRIPE_V", "STRIPE_D", "TETRA")
+# stripe label of a site (0: |+1>, 1: |-1>) per ferromagnetic class, as a function of sublattice4
+_STRIPE_SIGNS = {"STRIPE_H": (0, 0, 1, 1),   # row parity: chains along a1 ferro
+                 "STRIPE_V": (0, 1, 0, 1),   # column parity: (1, 0) bonds ferro
+                 "STRIPE_D": (0, 1, 1, 0)}   # (row + col) parity: (-1, 1) bonds ferro
+TETRA_COS = -1 / 3  # cos of the angle between two tetrahedron directions
+
+
+def tetra_directions():
+    """Unit vectors (x, y, z) of the TETRA seed per sublattice4: n0 = z, n1, n2, n3 at polar angle
+    arccos(-1/3) and azimuth 0, 2pi/3, 4pi/3. n0 . (n1 x n2) = +4/(3 sqrt3)."""
+    a = np.arccos(TETRA_COS)
+    return [np.array([0.0, 0.0, 1.0])] + [np.array([np.sin(a) * np.cos(p), np.sin(a) * np.sin(p), np.cos(a)])
+                                          for p in (0.0, 2 * np.pi / 3, 4 * np.pi / 3)]
+
+
+def coherent_state(n):
+    """Spin-1 coherent state with <S> = n (unit vector): exp(-i phi Sz) exp(-i theta Sy) |+1>."""
+    n = np.asarray(n, dtype=float) / np.linalg.norm(n)
+    theta, phi = np.arccos(np.clip(n[2], -1, 1)), np.arctan2(n[1], n[0])
+    v = _rotate_y(theta) @ basis_state(1)
+    if abs(np.sin(theta)) < 1e-15:
+        return v
+    return np.exp(-1j * phi * np.array([1, 0, -1])) * v
+
+
+def _four_sublattice_vectors(kind):
+    if kind == "TETRA":
+        return tuple(coherent_state(n) for n in tetra_directions())
+    up, down = basis_state(1), basis_state(-1)
+    return tuple((up, down)[k] for k in _STRIPE_SIGNS["STRIPE_H" if kind == "STRIPE" else kind])
+
+
+def seed_pattern(kind):
+    """(vectors, sublattice function) of a named product seed: :func:`seed_vectors` with
+    ``lattice.sublattice4`` for the 4-sublattice seeds, ``lattice.sublattice`` otherwise."""
+    return seed_vectors(kind), (lattice.sublattice4 if kind in FOUR_SUBLATTICE else lattice.sublattice)
 
 
 def _rotate_y(phi):
@@ -126,21 +173,33 @@ def moment(v, ops=None):
                                   for k, s in operators.spin_vector(ops).items()})
 
 
-def product_peps(geo, vectors, ops):
-    """D = 1 PEPS on ``geo`` with site state vectors[lattice.sublattice(site)].
+def product_peps(geo, vectors, ops, sublattice=None):
+    """D = 1 PEPS on ``geo`` with site state vectors[sublattice(site)] (default
+    ``lattice.sublattice``, the 3-sublattice map; ``lattice.sublattice4`` for 4-sublattice seeds).
 
-    Vectors are in the canonical basis. Complex vectors need a complex config
+    A ``sublattice`` given explicitly must fit the cell (``lattice.compatible``; e.g. 4-sublattice
+    seeds need even dims), else ValueError. Vectors are in the canonical basis. Complex vectors need a complex config
     (``operators.spin1(..., default_dtype='complex128')``); with a symmetry each vector must be a
     charge eigenstate (in U1xU1 and Z2xZ2 its phase is dropped).
     """
+    if sublattice is None:
+        sublattice = lattice.sublattice
+    elif not lattice.compatible(geo, lambda s: _key(vectors[sublattice(s)])):
+        raise ValueError(f"this seed pattern does not fit the unit cell {type(geo).__name__}(dims={geo.dims}, "
+                         f"full_patch={getattr(geo, 'full_patch', None)}); 4-sublattice seeds need a patch cell "
+                         "with even dims such as cell: patch, cell_dims: [2, 2]")
     tensors = {}
     for s in geo.sites():
-        v = np.asarray(vectors[lattice.sublattice(s)])
+        v = np.asarray(vectors[sublattice(s)])
         if np.iscomplexobj(v) and np.any(v.imag != 0) and operators.is_dense(ops) \
                 and "complex" not in str(ops.config.default_dtype):
             raise ValueError("complex state vector needs a complex config")
         tensors[s] = operators.state_vector(ops, v)
     return fpeps.product_peps(geo, tensors)
+
+
+def _key(v):
+    return tuple(np.round(np.asarray(v, dtype=complex), 12))
 
 
 def random_product_peps(geo, ops, seed=0):

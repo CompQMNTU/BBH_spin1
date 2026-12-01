@@ -82,6 +82,7 @@ Consequences:
   In a U1-symmetric state every Sz-charged component (S±², {S±,Sz}, hence Sx²−Sy², {Sx,Sy}, {Sy,Sz}, {Sz,Sx}) has zero expectation by symmetry. So |⟨Q⟩| = |⟨3Sz²−2⟩|/√3 there, and `measure.py` must use that branch for U1 states rather than attempt charged operators. Test: on a U1-compatible product state (|0⟩, |±1⟩) this equals the dense |⟨Q⟩|.
 - Order parameters per site: m = |⟨S⟩|, |Q| = |⟨Q⟩| (paper's "Q-norm"); report sublattice-resolved values and the unit-cell average.
 - Bond energies reported per bond **class** (h, v, d, nnn_d, nnn_k1, nnn_k2) — needed for anisotropy/nematic diagnostics.
+- Scalar chirality χ_△ = ⟨S_i·(S_j×S_k)⟩ on the up and the down triangle anchored at each unit-cell site (r, c), sites in counterclockwise order (step (0,1) drawn as (1,0), step (1,0) as (½, √3/2)): up (r,c), (r,c+1), (r+1,c); down (r,c+1), (r+1,c+1), (r+1,c) (`lattice.TRIANGLES`). Built in the spherical basis, u·(v×w) = (i/2)[u⁺(v⁻w^z − v^z w⁻) + u⁻(v^z w⁺ − v⁺w^z) + u^z(v⁺w⁻ − v⁻w⁺)], so it conserves Sz (dense and U1; not defined for U1xU1/Z2xZ2). Real states in the (+1, 0, −1) basis have χ = 0 (⟨S^y⟩-odd); a chiral state must be complex. Checks: tetrahedral product state χ = +4/(3√3) on every triangle; coplanar (120°) and collinear states χ = 0.
 
 ### 2.3 Energies
 Energy **per site** using form (1) of the paper (not the J_S/J_Q form, which differs by a constant). Per site there are 3 NN bonds and 3 NNN bonds.
@@ -142,6 +143,7 @@ Exact-diagonalization check (to write): primary role is catching operator / bond
   - (1,1): path (x,y)→(x,y+1)→(x+1,y+1) [or via (x+1,y)]; alternate the two paths between sweeps to avoid bias.
   - (−1,2), (2,−1): 4-site paths (Manhattan distance 3). Either straight-then-turn path; alternate. Expect higher truncation error — monitor `accumulated_truncation_error`.
   - A path must visit each unit-cell tensor at most once (`evolution_step_` applies other paths silently and wrongly). On √3×√3 every NNN pair lies on one sublattice, so no NNN path qualifies: NNN evolution runs on patch cells, (3, 3) or (6, 6) with all paths, (2, 2) with one path per knight class (docs/yastn_findings.md U1b, M5). Measurement and AD are not affected.
+- **Chiral term** (optional, `Model.J_chi`, default 0): H += J_chi Σ_△ χ_△ over up and down triangles (§2.2). The up-triangle gate adds J_chi χ to h_▲; each down triangle gets its own 3-site gate along the path (r+1,c)→(r+1,c+1)→(r,c+1) (clockwise, so the term enters with −J_chi). Energy and AD loss add J_chi × the mean χ per triangle kind (pseudo-classes 'tri_up', 'tri_down'). J_chi ≠ 0 needs a complex state; periodic cells only; not in `scan`. Use: build a chiral state at J_chi ≠ 0, then warm-start at J_chi = 0.
 - Second-order Trotter: `gates.distribute(..., symmetrize=True)` only appends the reversed list of the gates **it** built (`gates.py`, `distribute`), with each gate built at step τ/2. Triangle and NNN gates are built by `bbh_tri.gates`, so do the same there: build every gate as exp(−(τ/2)h) and append the reversed list (optionally with reversed `sites`). τ schedule e.g. 0.1 → 0.05 → 0.02 → 0.01, stop on energy change < 1e-7 per stage.
 
 ### 4.3 Environment / measurement
@@ -154,6 +156,7 @@ Exact-diagonalization check (to write): primary role is catching operator / bond
 - √3×√3 (default `TriangularLattice()`): AFM3, AFQ, FQ, FM. With J₂, K₂ ≠ 0 only for measurement and AD; evolve 3-sublattice states on (3, 3) (§4.2).
 - `full_patch=True` with dims (2,2), (3,3), (4,4), (6,6) (paper went up to 6×6 — add section/figure reference). (2,2) is required for stripe / 4-sublattice orders expected at larger J₂; (6,6) as a catch-all.
 - Commensurability: (2,2) and (4,4) **cannot** host 3-sublattice (AFM3/AFQ) order, and (3,3) cannot host stripe/4-sublattice order. Only (6,6) holds both. Energy comparisons across cells must account for this; a cell that frustrates the competing order is not evidence against it. (Classically the J₁–J₂ model turns into an incommensurate spiral for J₂ ≳ J₁, outside the planned J₂ ≤ 0.3 cut.)
+- 4-sublattice seeds (`states.FOUR_SUBLATTICE`, map 2(r%2)+(c%2)) need: STRIPE_H (= STRIPE) an even number of rows, STRIPE_V an even number of columns, STRIPE_D and TETRA both even, e.g. (2,2). `product_peps` raises on a cell that does not hold the pattern (`lattice.compatible`). Patch cells need `ad: unrolled` (fp refused, U4d).
 - Ground state at given parameters = lowest energy over all unit cells and initializations (random + phase-seeded + hysteresis from neighbors).
 
 ### 4.5 Symmetry choice
@@ -167,7 +170,7 @@ Symmetries are not needed for correctness; they buy bond dimension (paper: FQ wi
 | AFM3, 120° coplanar | none | `dense` | coplanar order breaks every U(1); no on-site Z_n leaves it invariant |
 | SU(3) point θ=π/4 | U(1)×U(1) (flavor counts) | custom config | choose degenerate state with sublattices \|+1⟩,\|0⟩,\|−1⟩; largest abelian subgroup of SU(3); presumably what the paper's D=12–16 runs used (not stated there) |
 | NNN: collinear stripe / up-up-down | U(1) | `Spin1(sym='U1')` | collinear along z |
-| NNN: tetrahedral (4-sublattice, non-coplanar) | none | `dense` | needs a (2,2)-compatible cell (§4.4); reported by Szasz et al. (§7) |
+| NNN: tetrahedral (4-sublattice, non-coplanar) | none | `dense`, complex128 | needs a (2,2)-compatible cell (§4.4); reported by Szasz et al. (§7); seed `TETRA` (coherent states along the tetrahedron directions) is complex, χ ≠ 0 (§2.2) |
 | NNN: disordered / spin-liquid candidate | U(1) | `Spin1(sym='U1')` | largest payoff (large D needed) |
 
 Correction to earlier drafts: YASTN's `Spin1(sym='Z3')` is Sz mod 3, a subgroup of U(1). It is therefore valid wherever U(1) is (FM, FQ, collinear states, the SU(3) point), but always strictly weaker than U(1) there and useless for AFQ/AFM3. Do not use it.

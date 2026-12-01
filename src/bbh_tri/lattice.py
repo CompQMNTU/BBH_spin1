@@ -9,6 +9,13 @@ Bond classes (one bond of each class per site): NN 'h', 'v', 'd'; NNN (|r| = sqr
 
 Gates are routed along square-NN paths (:func:`path`) that visit each unit-cell tensor once.
 
+Triangles and orientation (scalar chirality, :func:`triangles`): embed the lattice in the plane with
+a1 = (1, 0) and a2 = (1/2, sqrt3/2) (Cartesian x, y), so a1 -> a2 is a counterclockwise turn of 60°.
+Each site b = (r, c) anchors one up-triangle and one down-triangle, both inside the 2x2 window with
+upper-left site b. Counterclockwise site order:
+    up   (b, b + (0, 1), b + (1, 0))           = (TL, TR, BL) of the window,
+    down (b + (0, 1), b + (1, 1), b + (1, 0))  = (TR, BR, BL).
+
 Bonds are built here, not taken from ``geometry.bonds()``: that list breaks on OBC triangular
 patches (``Bond(None, ...)``) and has no NNN classes. ED and PEPS must both use :func:`bonds`.
 """
@@ -38,6 +45,13 @@ def norm2(v):
 def sublattice(site):
     """3-sublattice index (col - row) mod 3; equals TriangularLattice().site2index for the sqrt3 cell."""
     return (site[1] - site[0]) % 3
+
+
+def sublattice4(site):
+    """4-sublattice index 2 (row mod 2) + (col mod 2) for stripe and tetrahedral orders: the three
+    sites of every triangle (and the two sites of every NN and NNN bond) are on different
+    sublattices. Needs a cell with even dims, e.g. geometry('patch', (2, 2))."""
+    return 2 * (site[0] % 2) + (site[1] % 2)
 
 
 def shift(site, v):
@@ -90,6 +104,41 @@ def bonds(geo, cls):
         if inside(geo, t):
             out.append(Bond(s, t))
     return tuple(out)
+
+
+# counterclockwise offsets from the anchor (module docstring)
+TRIANGLES = {"up": ((0, 0), (0, 1), (1, 0)), "down": ((0, 1), (1, 1), (1, 0))}
+
+
+def triangles(geo, kind):
+    """All triangles of ``kind`` ('up' or 'down'): (anchor, (s0, s1, s2)) with the sites in
+    counterclockwise order. Infinite lattice: one per unit-cell site (anchor); finite OBC patch:
+    the triangles inside the patch."""
+    out = []
+    for s in geo.sites():
+        ts = tuple(shift(s, v) for v in TRIANGLES[kind])
+        if all(inside(geo, t) for t in ts):
+            out.append((s, ts))
+    return tuple(out)
+
+
+def compatible(geo, label, period=6):
+    """Whether the site pattern ``label(site)`` fits the unit cell of ``geo``: every two sites
+    that share a unit-cell tensor get the same label. E.g. a period-2 stripe does not fit the sqrt3
+    cell, a 3-sublattice order does not fit (2, 2).
+
+    Checked on a square window of side 2 max(dims) + ``period``: it holds a site and its images under
+    every cell translation, for patterns with period <= ``period`` (the seeds have 1, 2 or 3)."""
+    if is_finite(geo):
+        return True
+    window = 2 * max(geo.dims) + period
+    seen = {}
+    for r in range(window):
+        for c in range(window):
+            k = geo.site2index(Site(r, c))
+            if seen.setdefault(k, label(Site(r, c))) != label(Site(r, c)):
+                return False
+    return True
 
 
 def paths(geo, bond):

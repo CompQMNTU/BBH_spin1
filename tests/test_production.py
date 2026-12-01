@@ -176,6 +176,16 @@ def test_extrapolate_task_uses_the_best_seed_per_D_and_one_ladder(tmp_path):
                                               "validation": {"energies": {"32": 1.0}}})
     with pytest.raises(ValueError, match="mix"):  # same theta and symmetry, another J2
         runs.run_extrapolate({"results": [str(tmp_path / "a.json"), str(tmp_path / "c.json")]})
+    io.write_json(str(tmp_path / "d.json"), {"D": 5, "theta_over_pi": 0.25, "sym": "U1xU1", "J_chi": -0.2,
+                                              "validation": {"energies": {"32": 1.0}}})
+    with pytest.raises(ValueError, match="mix"):  # a J_chi run and a J_chi = 0 run (no J_chi key)
+        runs.run_extrapolate({"results": [str(tmp_path / "a.json"), str(tmp_path / "d.json")]})
+    io.write_json(str(tmp_path / "e.json"), {"D": 4, "theta_over_pi": 0.25, "sym": "U1xU1", "J_chi": -0.2,
+                                              "validation": {"energies": {"32": 2.0}}})
+    r = runs.run_extrapolate({"results": [str(tmp_path / "e.json"), str(tmp_path / "d.json")]})
+    assert r["model"] == {"theta_over_pi": 0.25, "sym": "U1xU1", "J2": 0.0, "K2": 0.0, "J_chi": -0.2}
+    r = runs.run_extrapolate({"results": [str(tmp_path / "a.json")], "points": [[5, 0.5]]})
+    assert "J_chi" not in r["model"]  # unchanged output for J_chi = 0
     with pytest.raises(ValueError, match="two or more D"):
         runs.run_extrapolate({"points": [[4, 2.0], [4, 2.1]]})
 
@@ -473,7 +483,7 @@ def test_validate_task_records_D(tmp_path):
     assert saved["max_sweeps"] == 300 and saved["corner_tol"] == runs.VALIDATE["corner_tol"]
     assert r["D"] == 1 and r["energies"][2] == pytest.approx(3 * (np.cos(0.75 * np.pi) + np.sin(0.75 * np.pi)))
     assert runs._result_point(str(tmp_path / "v.json"), "max") == (1, pytest.approx(r["energies"][2]),
-                                                                    (0.75, "dense", 0.0, 0.0))
+                                                                    (0.75, "dense", 0.0, 0.0, 0.0))  # last: J_chi
     r2 = runs.run_validate({"state": p, "theta_over_pi": 0.75, "J2": -0.2, "K2": 0.1, "chi": [1]})
     assert r2["J2"] == -0.2 and r2["energies"][1] == pytest.approx(r["energies"][2] + 3 * (-0.2 + 0.1))  # FM: S.S = 1
 
