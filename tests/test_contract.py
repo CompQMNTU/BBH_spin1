@@ -44,6 +44,8 @@ def test_fixture_cases_cover_the_contract():
     assert len(recs["p22_unrolled"]["validation"]["chirality"]["up"]) == 4  # one up triangle per site
     assert recs["max_steps"]["status"] == "max_steps" and recs["max_steps"]["J_chi"] == -0.2
     assert {"tri_up", "tri_down"} <= set(next(iter(recs["max_steps"]["validation"]["class_energies"].values())))
+    c = recs["complex_seed"]
+    assert c["options"]["complex"] is True and "J_chi" not in c and c["validation"]["chirality"]["mean_abs"] > 0
 
 
 @pytest.mark.parametrize("name", sorted(cc.CASES))
