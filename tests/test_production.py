@@ -464,7 +464,7 @@ def test_validate_task_records_D(tmp_path):
     assert saved["max_sweeps"] == 300 and saved["corner_tol"] == runs.VALIDATE["corner_tol"]
     assert r["D"] == 1 and r["energies"][2] == pytest.approx(3 * (np.cos(0.75 * np.pi) + np.sin(0.75 * np.pi)))
     assert runs._result_point(str(tmp_path / "v.json"), "max") == (1, pytest.approx(r["energies"][2]),
-                                                                    (0.75, "dense", 0.0, 0.0))
+                                                                    (0.75, "dense", 0.0, 0.0, 0.0))  # last: J_chi
     r2 = runs.run_validate({"state": p, "theta_over_pi": 0.75, "J2": -0.2, "K2": 0.1, "chi": [1]})
     assert r2["J2"] == -0.2 and r2["energies"][1] == pytest.approx(r["energies"][2] + 3 * (-0.2 + 0.1))  # FM: S.S = 1
 
