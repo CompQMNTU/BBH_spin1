@@ -122,12 +122,16 @@ def triangles(geo, kind):
     return tuple(out)
 
 
-def compatible(geo, label, window=12):
+def compatible(geo, label, period=6):
     """Whether the site pattern ``label(site)`` fits the unit cell of ``geo``: every two sites
-    (in a ``window`` x ``window`` patch) that share a unit-cell tensor get the same label.
-    E.g. a period-2 stripe does not fit the sqrt3 cell, a 3-sublattice order does not fit (2, 2)."""
+    that share a unit-cell tensor get the same label. E.g. a period-2 stripe does not fit the sqrt3
+    cell, a 3-sublattice order does not fit (2, 2).
+
+    Checked on a square window of side 2 max(dims) + ``period``: it holds a site and its images under
+    every cell translation, for patterns with period <= ``period`` (the seeds have 1, 2 or 3)."""
     if is_finite(geo):
         return True
+    window = 2 * max(geo.dims) + period
     seen = {}
     for r in range(window):
         for c in range(window):

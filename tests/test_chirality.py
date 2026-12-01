@@ -116,6 +116,9 @@ def test_compatible_cells():
     assert not lattice.compatible(lattice.geometry("sqrt3"), stripe_h)
     assert lattice.compatible(lattice.geometry("sqrt3"), lattice.sublattice)
     assert not lattice.compatible(lattice.geometry("patch", (2, 2)), lattice.sublattice)
+    assert not lattice.compatible(lattice.geometry("patch", (13, 2)), stripe_h)  # boundary beyond 12 rows
+    assert not lattice.compatible(lattice.geometry("patch", (2, 13)), lambda s: s[1] % 2)
+    assert lattice.compatible(lattice.geometry("patch", (14, 2)), stripe_h)
 
 
 # --- seeds -----------------------------------------------------------------------------------
