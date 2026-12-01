@@ -15,6 +15,8 @@ in `yingjerkao/S1TriangularHarness` (CLAUDE.md, Git / GitHub).
   - Harness impact: new key `options.complex` (bool) in every `variational` out.json. `init.complex`
     (in OUT.run.json) only when true. A complex run has non-zero `validation.chirality` in general;
     no other field changes. A chain started real cannot resume as complex (or back): use another out.
+  - Cost (harness budget rows): complex vs real at D = 3, chi = 27 (H100): ×1.05 time per CTM sweep,
+    ×2 GPU memory, on sqrt3 and (2, 2) (docs/milestones.md). Larger D not measured; budget ×2 memory.
 - **Contract fixture** `tests/data/contract/complex_seed/out.json` (sqrt3, unrolled, AFM3_120 +
   `complex: true`, J_chi = 0). All fixtures regenerated (`options.complex`).
   - Harness impact: one more case for `s1h pin check ipeps`.
