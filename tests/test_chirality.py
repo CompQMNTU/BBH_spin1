@@ -437,9 +437,11 @@ def test_real_start_has_no_imaginary_gradient_at_j_chi_0():
 @pytest.mark.parametrize("cell, dims, seed, ad", [("sqrt3", None, "AFM3_120", "unrolled"), ("sqrt3", None, "AFM3_120", "fp"),
                                                   ("patch", [2, 2], "STRIPE", "unrolled")])
 def test_variational_complex_seed_runs(tmp_path, cell, dims, seed, ad):
+    """noise 0.05: with fp, a near-product start (noise 1e-3) keeps a CTM environment of dimension 1,
+    and fp_ctmrg's gauge fixing then fails (ARPACK on a 1x1 operator), complex or not."""
     pytest.importorskip("torch")
     cfg = {"task": "variational", "theta_over_pi": 0.1, "D": 2, "chi": 8, "seed": seed, "cell": cell, "cell_dims": dims,
-           "ad": ad, "complex": True, "max_steps": 2, "validate_chi": [8], "corr_rmax": 0, "schedule": [0.1],
+           "ad": ad, "complex": True, "noise": 0.05, "max_steps": 2, "validate_chi": [8], "corr_rmax": 0,
            "out": str(tmp_path / "c")}
     rec = runs.run_variational(cfg, log=lambda *a, **k: None)
     assert rec["options"]["complex"] is True and "J_chi" not in rec

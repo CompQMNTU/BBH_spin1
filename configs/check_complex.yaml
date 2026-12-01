@@ -3,7 +3,7 @@
 # Entries 0-5: complex seeds at J_chi = 0, CPU. Entry 6: prepare at J_chi = -1.0 (20 steps, before the
 # CTM failure seen at ~25), entry 7: warm start at J_chi = 0 from it; run 6 before 7 (JCHI-style pair:
 # --array=3 with JCHI=1 runs 6 then 7). Entries 8-11: cost per step, real vs complex at the same D, chi
-# (GPU, no validation).
+# (GPU, no validation), from optimized D = 3 states (a near-product seed keeps a tiny effective chi).
 #   SET="max_hours=1.6" sbatch -p dev --time=02:00:00 --array=0-5,8-11 scripts/slurm/check_seeds.sbatch configs/check_complex.yaml
 #   JCHI=1 SET="max_hours=0.8" sbatch -p dev --time=02:00:00 --array=3 scripts/slurm/check_seeds.sbatch configs/check_complex.yaml
 task: variational
@@ -25,7 +25,7 @@ runs:
   - {theta_over_pi: 0.194, J2: 0.082, seed: "random", cell: patch, cell_dims: [2, 2], complex: true, out: results/check_complex/C_rand_p22_c}
   - {theta_over_pi: 0.194, J2: 0.082, J_chi: -1.0, seed: "AFM3", max_steps: 20, out: results/check_complex/C_jchi1}
   - {theta_over_pi: 0.194, J2: 0.082, J_chi: 0.0, seed: results/check_complex/C_jchi1.pkl, out: results/check_complex/C_jchi1_warm}
-  - {theta_over_pi: 0.194, J2: 0.082, D: 3, seed: "AFM3", device: "cuda:0", max_steps: 15, validate: false, out: results/check_complex/cost_sqrt3_real}
-  - {theta_over_pi: 0.194, J2: 0.082, D: 3, seed: "AFM3", complex: true, device: "cuda:0", max_steps: 15, validate: false, out: results/check_complex/cost_sqrt3_c}
-  - {theta_over_pi: 0.0, J2: 0.3, D: 3, seed: "STRIPE", cell: patch, cell_dims: [2, 2], device: "cuda:0", max_steps: 15, validate: false, out: results/check_complex/cost_p22_real}
-  - {theta_over_pi: 0.0, J2: 0.3, D: 3, seed: "STRIPE", cell: patch, cell_dims: [2, 2], complex: true, device: "cuda:0", max_steps: 15, validate: false, out: results/check_complex/cost_p22_c}
+  - {theta_over_pi: 0.194, J2: 0.082, D: 3, seed: results/check_seeds/C_AFM3_D3.pkl, device: "cuda:0", max_steps: 15, validate: false, out: results/check_complex/cost_sqrt3_real}
+  - {theta_over_pi: 0.194, J2: 0.082, D: 3, seed: results/check_seeds/C_AFM3_D3.pkl, complex: true, device: "cuda:0", max_steps: 15, validate: false, out: results/check_complex/cost_sqrt3_c}
+  - {theta_over_pi: 0.0, J2: 0.3, D: 3, seed: results/check_seeds/A_STRIPE_D3.pkl, device: "cuda:0", max_steps: 15, validate: false, out: results/check_complex/cost_p22_real}
+  - {theta_over_pi: 0.0, J2: 0.3, D: 3, seed: results/check_seeds/A_STRIPE_D3.pkl, complex: true, device: "cuda:0", max_steps: 15, validate: false, out: results/check_complex/cost_p22_c}
