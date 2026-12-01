@@ -141,6 +141,36 @@ Open (SPEC §6 M4): EnvCTM full update (blocked upstream with 3-site gates, docs
 
 Open: NTU with NNN gates (untested); full update with EnvCTM does not run with our 3-site gates (docs/yastn_findings.md, full update); the knight-window rdm (cost); `fp` on patch cells (upstream); M6 cuts.
 
+## M6 prep — stripe and tetrahedral seeds, scalar chirality, J_chi (2026-12-01)
+
+- **Seeds** (`states.FOUR_SUBLATTICE`, map 2(r%2)+(c%2)): `STRIPE` = `STRIPE_H`, `STRIPE_V`, `STRIPE_D` (collinear |+1⟩/|−1⟩; one NN class ferro), `TETRA` (coherent states along the tetrahedron directions, complex128). `product_peps` refuses a cell that does not hold the pattern. STRIPE_H: even rows; STRIPE_V: even columns; STRIPE_D, TETRA: both even, e.g. (2, 2). Patch cells: `ad: unrolled` only.
+- **Chirality** (SPEC §2.2): `measure.chirality`, out.json `validation.chirality`. Six Sz-conserving terms in the spherical basis, so dense and U1 work. A real state in the (+1, 0, −1) basis has χ = 0; chiral states must be complex.
+- **J_chi** (SPEC §4.2): up-triangle gate gets +J_chi χ, a separate gate per down triangle (path order clockwise, so −J_chi). Energy and AD loss add 'tri_up', 'tri_down'.
+- **Contract fixtures** for the harness: `tests/data/contract/`, `tests/test_contract.py`, CHANGELOG.md.
+
+Check runs (configs/check_seeds.yaml, check_jchi.yaml; Nano5 H100, dense; E = validated E/site at the largest χ):
+
+| Point | Seed (cell) | D | E | m | \|Q\| | χ_△ |
+|---|---|---|---|---|---|---|
+| A: θ = 0, J₂ = 0.3 | STRIPE (2,2) | 2 / 3 | −1.639675 / −1.648207 | 0.85 / 0.84 | 0.35 / 0.34 | 0 |
+| A | AFM3_120 (√3) | 2, 3 | CTM fails; D = 2 reached −1.152 before | | | |
+| B: θ = 0.1476π, J₂ = 0.268 | TETRA (2,2) | 2 / 3 | 0.561226 / 0.502984 (interim) | 0.89 / 0.84 | 0.43 / 0.39 | +0.84 / +0.74 |
+| B | STRIPE (2,2) | 3 | 0.532505 | 0.80 | 0.41 | 0 |
+| B | AFM3 (√3) | 3 | 0.681607 | 0.01 | 0.01 | 0 |
+| C: θ = 0.194π, J₂ = 0.082 | AFM3 (√3) | 2 / 3 | 1.260763 / 1.117115 | 0.67 / 0.45 (0.05–0.65) | 0.43 / 0.44 | 0 |
+| C | AFQ (√3) | 2 / 3 | 1.260807 / 1.117113 | 0.67 / 0.44 (0.03–0.65) | 0.43 / 0.44 | 0 |
+| C | TETRA (2,2) | 2 / 3 | 1.310778 / 1.216238 | 0.76 / 0.68 | 0.42 / 0.32 | 0 / +0.39 |
+| C | J_chi = −0.2 → warm J_chi = 0 (√3) | 2 / 3 | 1.283677 / 1.117112 | 0.73 / 0.44 | 0.46 / 0.44 | 0 |
+
+- A: the stripe is far below the 120° state, which is unstable on √3 at this J₂ (classical threshold J₂ = 1/8).
+- B: the tetrahedral state is lowest and keeps χ ≈ 0.74 at D = 3 (product state 4/(3√3) ≈ 0.770).
+- C: AFM3, AFQ and the J_chi = −0.2 warm start reach the same state at D = 3 (spread 3e-6): one sublattice with m ≈ 0.03–0.05, two with m ≈ 0.65; no chirality. TETRA keeps χ ≈ 0.39 at D = 3 but lies 0.099 higher (metastable). Most chains stopped at the 150-step cap (|g| ~ 1e-3–7e-3): upper bounds.
+- J_chi: −0.2 gives χ ≈ 0.03–0.07 and the warm start loses it. −1.0 gives χ ≈ 0.44 (D = 2) and 0.48 (D = 3), but both chains end on a CTM failure after ~25 steps (100 sweeps not enough); the warm starts from their checkpoints (check_jchi entries 5, 7) are open.
+- Cost, (2, 2) cell: D = 2: 0.2 GB GPU, ~4 s per step; D = 3 (χ = 27): 4–5 GB, 7–9 s; D = 4 (χ = 48): 23.7 GB, 9.3 s per evaluation, 17 CTM sweeps (~1.4 GB per stored sweep). Scaling ~D⁸ at χ = 3D² gives ~140 GB at D = 5: unrolled AD on (2, 2) stops at D = 4 on an 80 GB GPU (fp is refused on patch cells). The BP seed on (2, 2) with NNN gates takes > 1 h per τ at D = 3–4.
+- `Chain` aborts the run after 4 CTM retries in one step, with no validation; chiral and frustrated states hit this at D = 2–3 within 50–100 sweeps.
+
+Open: J_chi = −1.0 warm starts; CTM robustness for chiral states (a graceful stop with validation instead of an abort); `validation.correlations`, which the harness reads but this code does not write.
+
 ## Production layer (2026-10-23)
 Modules: `io.py` (state pickles; a `Chain` checkpoint loads as a state; atomic JSON; `metadata()` = git hash and dirty flag, bbh-tri/yastn/torch/numpy/python versions, host, time, threads, recorded in every result), `extrapolate.py` (paper method; `subsets` over consecutive D), `scan.py` (the M3 θ scan, moved from the script), `runs.py` (tasks: variational, validate, seed, line_scan, extrapolate, scan; option dicts checked against defaults, unknown keys raise), `cli.py` (`bbh-run CONFIG.yaml`, `runs:` batches with `--index` for job arrays, `{name}` templating, `--set`, `--dry-run`). `configs/` holds examples, `scripts/slurm/` a SLURM array template (not run: no cluster here) and `local_run.sh` (systemd memory cap, detached). `scripts/m3_theta_scan.py` and `scripts/m4_variational.py` keep their flags as wrappers, so existing runs resume unchanged.
 
