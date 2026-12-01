@@ -34,3 +34,17 @@ in `yingjerkao/S1TriangularHarness` (CLAUDE.md, Git / GitHub).
   regenerate with `scripts/make_contract_fixtures.py`.
   - Harness impact: `s1h pin check ipeps` can read them.
 - `uv.lock`: unchanged.
+
+## PR #36 (`981cc18`, merged before this branch): M6 observables in `validate`
+
+- **New field** `validation.observables` (also in `validation_interim`, and top-level `observables` in
+  the `validate` task), at the largest validated chi only: `{"chi": int, "ordered_moments": {q: [m(q), Q(q)]},
+  "chirality": {"up" | "down": {"(r, c)": float}}, "correlations": {"h" | "v": {"SS" | "QQ": {"(r, c)":
+  [C(r), r = 1..corr_rmax]}}}, "correlation_lengths": {"h" | "v": [xi, ...]}}`. Connected correlations
+  along a1 ("h") and a2 ("v"). New options `observables` (default true) and `corr_rmax` (default 6;
+  0 drops "correlations"). Its chirality uses the same triangles and orientation as
+  `validation.chirality`, and also covers U1xU1/Z2xZ2.
+  - Harness impact: optional new field. It is not `validation.correlations` (which the collector reads as
+    `{"1": ..., "sqrt3": ...}` and which the code does not write): `observables.correlations.h.SS[site][0]`
+    is the NN (r = 1) S·S; there is no √3-distance value. Validation takes longer (correlations to r = 6).
+- `pyproject.toml`: comment only (cu126 index); `uv.lock` unchanged.
