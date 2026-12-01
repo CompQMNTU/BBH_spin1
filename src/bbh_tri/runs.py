@@ -449,7 +449,16 @@ def _result_point(path, chi):
     D = r.get("D")
     if D is None:
         raise ValueError(f"{path} does not record D")
-    return int(D), float(E), (r.get("theta_over_pi"), r.get("sym"), r.get("J2", 0.0), r.get("K2", 0.0))
+    # J_chi: records carry it only when nonzero (model_id), so older records read as 0
+    return int(D), float(E), (r.get("theta_over_pi"), r.get("sym"), r.get("J2", 0.0), r.get("K2", 0.0), r.get("J_chi", 0.0))
+
+
+def _model_record(m):
+    """Output model fields of an extrapolation; 'J_chi' only when nonzero (as in model_id)."""
+    rec = dict(zip(("theta_over_pi", "sym", "J2", "K2"), m[:4]))
+    if m[4]:
+        rec["J_chi"] = m[4]
+    return rec
 
 
 def run_extrapolate(cfg):
@@ -459,7 +468,7 @@ def run_extrapolate(cfg):
     files = [_result_point(p, o["chi"]) for p in (o["results"] or [])]
     models = {m for _, _, m in files}
     if len(models) > 1:  # one ladder per model and symmetry: SPEC §6 keeps U1xU1 and dense apart
-        raise ValueError(f"extrapolate: result files mix (theta_over_pi, sym, J2, K2) = {sorted(models, key=str)}")
+        raise ValueError(f"extrapolate: result files mix (theta_over_pi, sym, J2, K2, J_chi) = {sorted(models, key=str)}")
     pts += [(D, E) for D, E, _ in files]
     best = {}  # lowest energy per D (several seeds or restarts at one D: the best one counts)
     for D, E in pts:
@@ -468,7 +477,7 @@ def run_extrapolate(cfg):
         raise ValueError("extrapolate: give energies at two or more D (points: [[D, E], ...] and/or results: [json, ...])")
     Ds, Es = sorted(best), [best[D] for D in sorted(best)]
     rec = {"task": "extrapolate", "points": pts, "used": list(zip(Ds, Es)),
-           "model": dict(zip(("theta_over_pi", "sym", "J2", "K2"), models.pop())) if models else None, "all": ex.extrapolate(Ds, Es),
+           "model": _model_record(models.pop()) if models else None, "all": ex.extrapolate(Ds, Es),
            "subsets": {",".join(map(str, k)): v for k, v in ex.subsets(Ds, Es).items()}}
     if o["reference"] is not None:
         ref, err = (o["reference"] if isinstance(o["reference"], (list, tuple)) else (o["reference"], 0.0))

@@ -23,7 +23,8 @@ in `yingjerkao/S1TriangularHarness` (CLAUDE.md, Git / GitHub).
 - **New option** `J_chi` (default 0): H += J_chi Σ_△ χ_△. Only when J_chi ≠ 0: top-level `J_chi`,
   class energies `tri_up` and `tri_down` in `validation.class_energies[chi]` and `history[].class_energies`
   (J_chi × mean chirality per triangle kind; part of E). `options.J_chi` (and `sessions[].options.J_chi`)
-  is always present now (0.0). `scan` rejects J_chi ≠ 0.
+  is always present now (0.0). `scan` rejects J_chi ≠ 0. `extrapolate` refuses to mix J_chi values and writes
+  `model.J_chi` only when it is nonzero.
   - Harness impact: E = h+v+d+NNN classes no longer holds when J_chi ≠ 0 (add `tri_up`, `tri_down`);
     the harness runs J_chi = 0 only, so nothing changes there.
 - **New field** `history[].gpu_peak_gb` (CUDA runs only): peak GPU memory of that step.
