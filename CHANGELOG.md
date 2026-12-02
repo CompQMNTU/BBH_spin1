@@ -23,7 +23,7 @@ in `yingjerkao/S1TriangularHarness` (CLAUDE.md, Git / GitHub).
   - Harness impact: new key `options.window_checkpoint`; needed for (2, 2) at D = 4, K ≠ 0 (cost table in
     the handover). Every (2, 2) D = 4 run at θ = 0.194π, J₂ = 0.2 without it ran out of 80 GB (job 512854).
 - **Changed cost (same values):** knight bonds at K ≠ 0 use 8 window contractions instead of 12
-  (`measure.window_terms`; identity Q·Q = 2(S·S)² + S·S − 8/3). Energies agree to roundoff (1e-12).
+  (`measure.window_terms`; identity Q·Q = 4(S·S)² + 2 S·S − 16/3 for Q_ab = S_aS_b + S_bS_a − (4/3)δ_ab). Energies agree to roundoff (1e-12).
   - Harness impact: lower time and memory per step at J₂ ≠ 0, K ≠ 0; no field changes.
 - The step log line shows `chi_eff` (largest CTM corner dimension); log only, not in out.json.
 - **Contract fixture** `tests/data/contract/sqrt3_fp_nnn/out.json` (√3, fp, J₂ = 0.2, bp:AFQ, `complex: true`).

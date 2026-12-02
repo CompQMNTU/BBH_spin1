@@ -77,7 +77,7 @@ def test_su3_product_state_energy(ops, geometry):
 @pytest.mark.parametrize("J, K", [(1.0, 0.0), (0.3, 0.7), (0.5, 1.0), (-0.2, -1.1)])
 def test_window_terms_reproduce_bond_operator(sym, J, K):
     """constant + sum c A ⊗ B of measure.window_terms equals J S·S + K (S·S)^2 as a 9x9 matrix
-    (spin-1 identity Q·Q = 2 (S·S)^2 + S·S - 8/3); 8 products instead of 12 when K != 0."""
+    (spin-1 identity Q·Q = 4 (S·S)^2 + 2 S·S - 16/3 for Q_ab = S_a S_b + S_b S_a - (4/3) delta_ab); 8 products instead of 12 when K != 0."""
     from bbh_tri import measure, operators
     o = operators.spin1(sym)
     const, terms = measure.window_terms(o, J, K)
