@@ -1,0 +1,31 @@
+# Cut-2 check runs (record only), harness settings: chi [3D2, 4D2], validate, (2, 2) unrolled, sqrt3 fp.
+# All with `complex: true`. sqrt3 at J2 != 0: bp:<SEED> (NN-only BP start, init.bp_gates = "nn").
+# Entries 0-7: cut 2b (J2 = 0.25, theta = -0.05, 0.10 pi), bp:STRIPE / bp:TETRA on (2, 2), D = 2, 3.
+# Entries 8-15: cut 2a (theta = 0.194 pi, J2 = 0.20): bp:TETRA / bp:STRIPE on (2, 2), bp:AFM3_120 / bp:AFQ on sqrt3, D = 2, 3.
+# A run cut by max_hours resumes when the same entry runs again.
+#   SET="max_hours=1.6" sbatch -p dev --time=02:00:00 --array=0-15 scripts/slurm/check_seeds.sbatch configs/cut2_check.yaml
+task: variational
+sym: dense
+device: cuda:0
+complex: true
+chi: [3D2, 4D2]
+max_steps: 150
+max_hours: 1.6
+validate_reserve_hours: 0.25
+runs:
+  - {theta_over_pi: -0.05, J2: 0.25, D: 2, cell: patch, cell_dims: [2, 2], ad: unrolled, seed: "bp:STRIPE", out: results/cut2_check/2b_t-0.05_STRIPE_D2}
+  - {theta_over_pi: -0.05, J2: 0.25, D: 3, cell: patch, cell_dims: [2, 2], ad: unrolled, seed: "bp:STRIPE", out: results/cut2_check/2b_t-0.05_STRIPE_D3}
+  - {theta_over_pi: -0.05, J2: 0.25, D: 2, cell: patch, cell_dims: [2, 2], ad: unrolled, seed: "bp:TETRA", out: results/cut2_check/2b_t-0.05_TETRA_D2}
+  - {theta_over_pi: -0.05, J2: 0.25, D: 3, cell: patch, cell_dims: [2, 2], ad: unrolled, seed: "bp:TETRA", out: results/cut2_check/2b_t-0.05_TETRA_D3}
+  - {theta_over_pi: 0.1, J2: 0.25, D: 2, cell: patch, cell_dims: [2, 2], ad: unrolled, seed: "bp:STRIPE", out: results/cut2_check/2b_t+0.10_STRIPE_D2}
+  - {theta_over_pi: 0.1, J2: 0.25, D: 3, cell: patch, cell_dims: [2, 2], ad: unrolled, seed: "bp:STRIPE", out: results/cut2_check/2b_t+0.10_STRIPE_D3}
+  - {theta_over_pi: 0.1, J2: 0.25, D: 2, cell: patch, cell_dims: [2, 2], ad: unrolled, seed: "bp:TETRA", out: results/cut2_check/2b_t+0.10_TETRA_D2}
+  - {theta_over_pi: 0.1, J2: 0.25, D: 3, cell: patch, cell_dims: [2, 2], ad: unrolled, seed: "bp:TETRA", out: results/cut2_check/2b_t+0.10_TETRA_D3}
+  - {theta_over_pi: 0.194, J2: 0.2, D: 2, cell: patch, cell_dims: [2, 2], ad: unrolled, seed: "bp:TETRA", out: results/cut2_check/2a_TETRA_D2}
+  - {theta_over_pi: 0.194, J2: 0.2, D: 3, cell: patch, cell_dims: [2, 2], ad: unrolled, seed: "bp:TETRA", out: results/cut2_check/2a_TETRA_D3}
+  - {theta_over_pi: 0.194, J2: 0.2, D: 2, cell: patch, cell_dims: [2, 2], ad: unrolled, seed: "bp:STRIPE", out: results/cut2_check/2a_STRIPE_D2}
+  - {theta_over_pi: 0.194, J2: 0.2, D: 3, cell: patch, cell_dims: [2, 2], ad: unrolled, seed: "bp:STRIPE", out: results/cut2_check/2a_STRIPE_D3}
+  - {theta_over_pi: 0.194, J2: 0.2, D: 2, cell: sqrt3, ad: fp, seed: "bp:AFM3_120", out: results/cut2_check/2a_AFM3_120_D2}
+  - {theta_over_pi: 0.194, J2: 0.2, D: 3, cell: sqrt3, ad: fp, seed: "bp:AFM3_120", out: results/cut2_check/2a_AFM3_120_D3}
+  - {theta_over_pi: 0.194, J2: 0.2, D: 2, cell: sqrt3, ad: fp, seed: "bp:AFQ", out: results/cut2_check/2a_AFQ_D2}
+  - {theta_over_pi: 0.194, J2: 0.2, D: 3, cell: sqrt3, ad: fp, seed: "bp:AFQ", out: results/cut2_check/2a_AFQ_D3}

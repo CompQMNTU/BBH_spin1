@@ -101,3 +101,50 @@ def test_evolution_runs_on_patch_cells(dims):
     r = evolve.evolve(psi, model, ops, 2, schedule=(0.1,), max_steps=6, check_every=6)
     assert np.isfinite(r.energy) and r.energy < e0 - 0.1
     assert set(r.class_energies) == set(model.couplings())
+
+
+# --- BP start on sqrt3 at J2 != 0 (NN-only BP, then the full H) ---------------------------------
+
+def test_nnn_routable():
+    from bbh_tri import lattice
+    assert not lattice.nnn_routable(lattice.geometry("sqrt3"))
+    for dims in ((2, 2), (3, 3)):
+        assert lattice.nnn_routable(lattice.geometry("patch", dims=dims))
+
+
+def test_bp_gates_record_key(tmp_path):
+    from bbh_tri import runs
+    o = {**runs.VARIATIONAL, "seed": "bp:AFQ", "theta_over_pi": 0.194, "J2": 0.2}
+    assert runs.bp_gates(o) == "nn"
+    assert runs.bp_gates({**o, "J2": 0.0}) is None  # full H: unchanged record
+    assert runs.bp_gates({**o, "cell": "patch", "cell_dims": [2, 2]}) is None
+    assert runs.bp_gates({**o, "seed": "AFQ"}) is None  # not a BP start
+    assert runs.bp_gates({**o, "J2": 0.0, "K2": 0.1}) == "nn"
+    info = runs._run_provenance(str(tmp_path / "r"), o, bp_gates="nn")
+    assert info["init"]["bp_gates"] == "nn"
+    assert "bp_gates" not in runs._run_provenance(str(tmp_path / "s"), {**o, "J2": 0.0})["init"]
+
+
+@pytest.mark.parametrize("name", ["AFM3_120", "FQ", "AFQ"])
+def test_bp_seed_on_sqrt3_with_j2_is_entangled(name):
+    """Before: 'no square-NN path'. Now the NN-only BP start reaches D on every bond."""
+    from bbh_tri import runs
+    for cplx in (False, True):
+        psi = runs.seed_state(f"bp:{name}", 2, 0.194 * np.pi, J2=0.2, schedule=(0.1,), complex_=cplx)
+        assert all(d == 2 for s in psi.sites() for d in psi[s].get_shape()[:4])
+        assert all(psi[s].yastn_dtype == ("complex128" if cplx else "float64") for s in psi.sites())
+
+
+@pytest.mark.ad
+@pytest.mark.parametrize("name, cplx", [("AFM3_120", False), ("AFM3_120", True), ("FQ", True), ("AFQ", False),
+                                        ("AFQ", True)])
+def test_variational_fp_on_sqrt3_with_j2_from_bp(tmp_path, name, cplx):
+    pytest.importorskip("torch")
+    from bbh_tri import runs
+    cfg = {"task": "variational", "theta_over_pi": 0.194, "J2": 0.2, "D": 2, "chi": 8, "seed": f"bp:{name}",
+           "cell": "sqrt3", "ad": "fp", "complex": cplx, "schedule": [0.1], "max_steps": 1, "validate_chi": [8],
+           "corr_rmax": 0, "out": str(tmp_path / "c")}
+    rec = runs.run_variational(cfg, log=lambda *a, **k: None)
+    assert rec["init"]["bp_gates"] == "nn" and rec["status"] in ("max_steps", "converged", "stalled")
+    assert {"nnn_d", "nnn_k1", "nnn_k2"} <= set(next(iter(rec["validation"]["class_energies"].values())))
+    assert (rec["validation"]["chirality"]["mean_abs"] > 0) == cplx

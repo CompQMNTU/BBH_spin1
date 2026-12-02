@@ -23,7 +23,12 @@ STRIPE_V an even column count) and, with it, ``ad: unrolled``. TETRA is complex.
 
 Complex states: a seed with complex entries (TETRA, or a saved complex state) stays complex, and with
 ``J_chi`` != 0 every seed is made complex (the chirality term is complex; a real state cannot carry
-chirality). ``complex: true`` makes any seed complex at any J_chi and adds complex noise (relative size
+chirality).
+
+BP starts on cells without NNN gate paths (sqrt3): with J2 or K2 != 0, ``bp`` and ``bp:...`` evolve
+with the NN (and J_chi) terms only; the chain then optimizes the full H (the BP state is only a start).
+The record says so: ``init.bp_gates = "nn"`` (absent when the BP start used the full H, or for other
+seeds). Before, these seeds raised ("no square-NN path"). ``complex: true`` makes any seed complex at any J_chi and adds complex noise (relative size
 ``noise``) to every entry: at J_chi = 0 the energy is even under complex conjugation (time reversal),
 so its gradient at a real state has no imaginary part and a real start stays real; the noise lets a
 chain reach a state that breaks time reversal (e.g. a chiral one). Default false: real seeds stay real.
@@ -135,6 +140,13 @@ def seed_state(spec, D, theta, sym="dense", noise=1e-3, rng=0, cell="sqrt3", sch
     from . import evolve, lattice, operators, states, variational as var
     from .hamiltonian import Model
 
+    def evolve_model(geom):  # NN-only BP start where NNN gates cannot run (module docstring)
+        if (J2 or K2) and not lattice.nnn_routable(geom):
+            print("seed: no NNN gate paths on this cell; BP start with the NN terms only, the chain "
+                  "optimizes the full H", flush=True)
+            return Model(theta, J_chi=J_chi)
+        return Model(theta, J2=J2, K2=K2, J_chi=J_chi)
+
     def product(name):  # AFM3 depends on the couplings; the other product seeds are fixed
         if name == "AFM3":
             return states.product_peps(geo, states.afm3_vectors(Model(theta, J2=J2, K2=K2))[1], ops)
@@ -162,7 +174,7 @@ def seed_state(spec, D, theta, sym="dense", noise=1e-3, rng=0, cell="sqrt3", sch
             done = 0
         if J_chi or complex_:
             psi = _complex(psi)
-        res = evolve.evolve(psi, Model(theta, J2=J2, K2=K2, J_chi=J_chi), ops, D, schedule=taus[done:], deadline=deadline)
+        res = evolve.evolve(psi, evolve_model(psi.geometry), ops, D, schedule=taus[done:], deadline=deadline)
         if res.timed_out:
             if partial is None:
                 raise ValueError("seed_state: a deadline needs a partial path to keep the evolution")
@@ -274,7 +286,7 @@ def run_variational(cfg, log=print):
     # the optimization stops early enough to leave validate_reserve_hours for the validation
     opt_deadline = deadline - 3600 * float(o["validate_reserve_hours"] or 0) if deadline is not None else None
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)  # Chain.save does not create it
-    run_info = _run_provenance(out, o)  # checked here, written once the checkpoints pass too
+    run_info = _run_provenance(out, o, bp_gates=bp_gates(o))  # checked here, written once the checkpoints pass too
     stages_path = f"{out}.stages.json"
     stages = io.read_json(stages_path) if os.path.exists(stages_path) else []
     if [s["chi"] for s in stages] != chis[:len(stages)]:
@@ -394,7 +406,21 @@ def run_variational(cfg, log=print):
     return rec
 
 
-def _run_provenance(out, o):
+def bp_gates(o):
+    """"nn" when the seed of options ``o`` is a BP start (``bp``, ``bp:NAME``, ``bp:PATH``) with J2 or
+    K2 != 0 on a cell without NNN gate paths (``seed_state`` then evolves with the NN terms only),
+    else None. The cell is the saved state's for ``bp:PATH``, else ``cell``/``cell_dims``."""
+    from . import lattice, operators
+    spec = o["seed"]
+    if not (spec == "bp" or spec.startswith("bp:")) or not (float(o.get("J2") or 0) or float(o.get("K2") or 0)):
+        return None
+    src = spec[3:]
+    geo = (io.load_state(src, operators.spin1(o["sym"]).config).geometry if src and os.path.exists(src)
+           else lattice.geometry(o["cell"], dims=o["cell_dims"]))
+    return None if lattice.nnn_routable(geo) else "nn"
+
+
+def _run_provenance(out, o, bp_gates=None):
     """Contents of OUT.run.json (the caller appends this session and writes it): the options that
     made the initial state and one record per session (each invocation that resumes or rewrites the
     chain: metadata and resolved options; stages name the session that ended them), so that a chain
@@ -405,7 +431,9 @@ def _run_provenance(out, o):
     init = json.loads(json.dumps({k: o[k] for k in INIT_KEYS}))  # as stored (tuples become lists)
     if o.get("complex"):  # only when set, so that the records of real runs stay unchanged
         init["complex"] = True
-    keys = INIT_KEYS + ("complex",)
+    if bp_gates:  # only when the BP start leaves out terms of H (bp_gates)
+        init["bp_gates"] = bp_gates
+    keys = INIT_KEYS + ("complex", "bp_gates")
     if os.path.exists(path) and os.path.exists(f"{out}.pt"):  # no checkpoint: an earlier start failed
         info = io.read_json(path)
         old = {k: info["init"].get(k) for k in keys}  # unverified ones too: the first claim binds

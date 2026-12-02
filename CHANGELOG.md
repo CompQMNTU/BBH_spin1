@@ -5,7 +5,19 @@ seed names `bp:<SEED>`, exit codes, cost per step, `uv.lock`), from `f865897` (t
 Each change has a "Harness impact" line. After the merge, the same content goes to a `handover` issue
 in `yingjerkao/S1TriangularHarness` (CLAUDE.md, Git / GitHub).
 
-## Unreleased: complex seeds at J_chi = 0 (branch `complex-seeds`)
+## Unreleased: √3 start at J₂ ≠ 0 (branch `sqrt3-nnn-start`)
+
+- **Changed behaviour (was an error):** `bp`, `bp:<SEED>` and `bp:PATH` on a cell without NNN gate paths
+  (√3×√3) with J₂ or K₂ ≠ 0 now run the BP start with the NN terms (and J_chi) only; the chain then
+  optimizes the full H. Before, they raised "no square-NN path". Runs that worked before do not change.
+  Works with `ad: fp` and `complex: true` (checked for AFM3_120, FQ, AFQ).
+  - Harness impact: seed `bp:<NAME>` with `cell: sqrt3`, `ad: fp`, J₂ ≠ 0 now works; no new seed form or
+    key. New key `init.bp_gates` (str, `"nn"`) in `out.json` (and OUT.run.json) only for such runs.
+- **Contract fixture** `tests/data/contract/sqrt3_fp_nnn/out.json` (√3, fp, J₂ = 0.2, bp:AFQ, `complex: true`).
+  - Harness impact: one more case for `s1h pin check ipeps`; shows `init.bp_gates` and NNN classes on √3.
+- New configs `configs/cut2_cost.yaml` (cost at χ = 3D², 4D²) and `configs/cut2_check.yaml` (cut-2 checks).
+
+## PR #38 (`9101031`): complex seeds at J_chi = 0
 
 - **New option** `complex` (default false) for the `variational` and `seed` tasks (`--set complex=true`
   or `complex: true` in the YAML). Any seed (product name, `random`, `bp`, `bp:<SEED>`, saved state)
