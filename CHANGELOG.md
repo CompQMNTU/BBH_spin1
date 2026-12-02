@@ -5,7 +5,23 @@ seed names `bp:<SEED>`, exit codes, cost per step, `uv.lock`), from `f865897` (t
 Each change has a "Harness impact" line. After the merge, the same content goes to a `handover` issue
 in `yingjerkao/S1TriangularHarness` (CLAUDE.md, Git / GitHub).
 
-## Unreleased: seeds, chirality, contract fixtures (branch `seeds-chirality`)
+## Unreleased: complex seeds at J_chi = 0 (branch `complex-seeds`)
+
+- **New option** `complex` (default false) for the `variational` and `seed` tasks (`--set complex=true`
+  or `complex: true` in the YAML). Any seed (product name, `random`, `bp`, `bp:<SEED>`, saved state)
+  becomes complex128, and every tensor entry gets complex noise of relative size `noise` (default 1e-3).
+  Works on every cell and AD mode (sqrt3 with `unrolled` or `fp`; patch cells with `unrolled`).
+  Default false: real seeds stay real, results unchanged.
+  - Harness impact: new key `options.complex` (bool) in every `variational` out.json. `init.complex`
+    (in OUT.run.json) only when true. A complex run has non-zero `validation.chirality` in general;
+    no other field changes. A chain started real cannot resume as complex (or back): use another out.
+  - Cost (harness budget rows): complex vs real at D = 3, chi = 27 (H100): ×1.05 time per CTM sweep,
+    ×2 GPU memory, on sqrt3 and (2, 2) (docs/milestones.md). Larger D not measured; budget ×2 memory.
+- **Contract fixture** `tests/data/contract/complex_seed/out.json` (sqrt3, unrolled, AFM3_120 +
+  `complex: true`, J_chi = 0). All fixtures regenerated (`options.complex`).
+  - Harness impact: one more case for `s1h pin check ipeps`.
+
+## PR #37 (`2e1fd2f`): seeds, chirality, contract fixtures
 
 - **New seeds** `STRIPE` (= `STRIPE_H`), `STRIPE_H`, `STRIPE_V`, `STRIPE_D` (collinear |+1⟩/|−1⟩
   stripes) and `TETRA` (4 coherent states along the tetrahedron directions; complex128). They use the

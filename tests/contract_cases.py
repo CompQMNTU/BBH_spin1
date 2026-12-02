@@ -18,6 +18,8 @@ Cases (no ``status: "time"`` case: the harness rejects a max_hours stop by desig
   state; the short BP seed at this point loses most of its chirality, which does not matter here).
 - ``max_steps``: a chain that ends on ``max_steps``, with validation; J_chi != 0 (adds the top-level
   ``J_chi`` and the class energies 'tri_up', 'tri_down').
+- ``complex_seed``: sqrt3 cell, ``ad: unrolled``, real seed AFM3_120 made complex (``complex: true``)
+  at J_chi = 0: complex state, non-zero ``validation.chirality``, no top-level ``J_chi``.
 """
 import json
 import os
@@ -34,6 +36,8 @@ CASES = {
                      "cell_dims": [2, 2], "ad": "unrolled", "max_steps": 3},
     "max_steps": {**_COMMON, "theta_over_pi": 0.194, "J_chi": -0.2, "seed": "AFM3_120", "cell": "sqrt3",
                   "ad": "unrolled", "max_steps": 2},
+    "complex_seed": {**_COMMON, "theta_over_pi": 0.1, "seed": "AFM3_120", "cell": "sqrt3", "ad": "unrolled",
+                     "complex": True, "max_steps": 2},
 }
 
 # keys whose presence depends on the numbers, not on the format: an FD check runs after a step that

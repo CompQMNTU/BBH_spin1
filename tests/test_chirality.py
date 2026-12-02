@@ -353,3 +353,118 @@ def test_complex_j_chi_gradient_matches_fd():
     assert ch.history[-1]["energy"] < E0
     ok, checks, tol = ch.check_gradient(seed=1)
     assert ok, (checks, tol)
+
+
+# --- complex seeds at J_chi = 0 (option `complex`) ----------------------------------------------
+
+def _chi_of(psi, chi=4):
+    ops = operators.spin1("dense", default_dtype="complex128")
+    return measure.chirality_summary(measure.chirality(psi, measure.ctm_env(psi, chi), ops))
+
+
+@pytest.mark.parametrize("seed, cell, dims", [("AFM3_120", "sqrt3", None), ("STRIPE", "patch", [2, 2]),
+                                              ("random", "sqrt3", None)])
+def test_complex_seed_is_complex_with_noise_on_every_entry(seed, cell, dims):
+    real = runs.seed_state(seed, 2, 0.0, cell=cell, cell_dims=dims)
+    assert all(real[s].yastn_dtype == "float64" for s in real.sites())  # default unchanged
+    c1 = runs.seed_state(seed, 2, 0.0, cell=cell, cell_dims=dims, complex_=True)
+    c2 = runs.seed_state(seed, 2, 0.0, cell=cell, cell_dims=dims, complex_=True)
+    for s in real.sites():
+        a, b = c1[s].to_numpy(), real[s].to_numpy()
+        assert c1[s].yastn_dtype == "complex128"
+        assert np.all(a.imag != 0)  # every entry, not only the padded ones
+        rms = np.sqrt(np.mean(np.abs(b) ** 2))
+        assert np.abs(a - b).max() < 10 * 1e-3 * rms  # relative size `noise`
+        assert np.array_equal(a, c2[s].to_numpy())  # reproducible (rng)
+    assert _chi_of(real)["mean_abs"] < 1e-12  # a real state has no chirality
+    assert 0 < _chi_of(c1)["mean_abs"] < 1e-2  # the noise breaks time reversal, a little
+
+
+def test_complex_seed_symmetric_and_noise_checks():
+    psi = runs.seed_state("FM", 1, 0.25, sym="U1", complex_=True)
+    t = psi[psi.sites()[0]]
+    assert t.yastn_dtype == "complex128" and np.all(np.asarray(t._data).imag != 0)
+    with pytest.raises(ValueError, match="noise > 0"):
+        runs.seed_state("AFM3_120", 2, 0.0, noise=0.0, complex_=True)
+
+
+def test_complex_init_key_only_when_set(tmp_path):
+    """Records of real runs are unchanged (no 'complex' in init), old chains still resume, and a
+    chain started real cannot continue as complex (or back)."""
+    from bbh_tri import io
+    out = str(tmp_path / "r")
+    o = {**runs.VARIATIONAL, "seed": "AFM3_120"}
+    info = runs._run_provenance(out, o)
+    assert "complex" not in info["init"]
+    io.write_json(out + ".run.json", info)
+    open(out + ".pt", "w").close()
+    runs._run_provenance(out, o)  # same options: resumes
+    with pytest.raises(ValueError, match="was started with"):
+        runs._run_provenance(out, {**o, "complex": True})
+    io.write_json(out + ".run.json", {**info, "init": {**info["init"], "complex": True}})
+    runs._run_provenance(out, {**o, "complex": True})
+    with pytest.raises(ValueError, match="was started with"):
+        runs._run_provenance(out, o)
+
+
+@pytest.mark.ad
+def test_real_start_has_no_imaginary_gradient_at_j_chi_0():
+    """Why `complex` adds noise: at J_chi = 0 the energy is even under complex conjugation, so at a
+    real state stored as complex the gradient has no imaginary part and L-BFGS stays real. A
+    complex-noise start has an imaginary gradient; with J_chi != 0 a real start has one too."""
+    pytest.importorskip("torch")
+    from bbh_tri.yastn_compat import exact_svd_backward
+    ops = var.torch_ops()
+
+    def grads(psi, model):
+        ch = var.Chain(var.convert(psi, ops.config), model, ops, chi=8)
+        with exact_svd_backward(ch.kept_degenerate):
+            ch.loss()[0].backward()
+        g = np.concatenate([p.grad.detach().numpy().ravel() for p in ch.params])
+        return np.abs(g.imag).max(), np.abs(g).max()
+
+    real = runs._complex(runs.seed_state("AFM3_120", 2, 0.1, noise=0.05))
+    im, tot = grads(real, Model(0.1 * np.pi))
+    assert im < 1e-9 * tot
+    im, tot = grads(real, Model(0.1 * np.pi, J_chi=0.3))
+    assert im > 1e-4 * tot
+    noisy = runs.seed_state("AFM3_120", 2, 0.1, noise=0.05, complex_=True)
+    im, tot = grads(noisy, Model(0.1 * np.pi))
+    assert im > 1e-4 * tot
+
+
+@pytest.mark.ad
+@pytest.mark.parametrize("cell, dims, seed, ad", [("sqrt3", None, "AFM3_120", "unrolled"), ("sqrt3", None, "AFM3_120", "fp"),
+                                                  ("patch", [2, 2], "STRIPE", "unrolled")])
+def test_variational_complex_seed_runs(tmp_path, cell, dims, seed, ad):
+    """noise 0.05: with fp, a near-product start (noise 1e-3) keeps a CTM environment of dimension 1,
+    and fp_ctmrg's gauge fixing then fails (ARPACK on a 1x1 operator), complex or not."""
+    pytest.importorskip("torch")
+    cfg = {"task": "variational", "theta_over_pi": 0.1, "D": 2, "chi": 8, "seed": seed, "cell": cell, "cell_dims": dims,
+           "ad": ad, "complex": True, "noise": 0.05, "max_steps": 2, "validate_chi": [8], "corr_rmax": 0,
+           "out": str(tmp_path / "c")}
+    rec = runs.run_variational(cfg, log=lambda *a, **k: None)
+    assert rec["options"]["complex"] is True and "J_chi" not in rec
+    ch = rec["validation"]["chirality"]
+    assert ch is not None and 0 < ch["mean_abs"] < 0.1
+    from bbh_tri import io
+    psi = io.load_state(str(tmp_path / "c.pkl"), operators.spin1("dense", default_dtype="complex128").config)
+    assert all(psi[s].yastn_dtype == "complex128" for s in psi.sites())
+
+
+@pytest.mark.slow
+@pytest.mark.ad
+@pytest.mark.parametrize("cell, dims, seed, ad", [("sqrt3", None, "AFM3_120", "fp"), ("patch", [2, 2], "STRIPE", "unrolled")])
+def test_complex_seed_gradient_matches_fd_at_j_chi_0(cell, dims, seed, ad):
+    """AD = central differences on a complex-noise state at J_chi = 0 (fp on sqrt3, unrolled on (2, 2))."""
+    pytest.importorskip("torch")
+    psi = runs.seed_state(seed, 2, 0.15, cell=cell, cell_dims=dims, noise=0.05, complex_=True)
+    ops = var.torch_ops()
+    ch = var.Chain(var.convert(psi, ops.config), Model(0.15 * np.pi, J2=0.05 if cell == "patch" else 0.0), ops,
+                   chi=8, ad=ad)
+    assert all(p.is_complex() for p in ch.params)
+    E0 = ch.loss()[0].item()
+    ch.step()
+    assert ch.history[-1]["energy"] < E0
+    ok, checks, tol = ch.check_gradient(seed=1)
+    assert ok, (checks, tol)

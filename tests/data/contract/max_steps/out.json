@@ -41,7 +41,7 @@
   "theta_over_pi": 0.194,
   "D": 2,
   "seed": "AFM3_120",
-  "out": "/tmp/contract_max_steps_6e818gxj/max_steps/out",
+  "out": "/tmp/contract_max_steps_d6zb1pfl/max_steps/out",
   "sym": "dense",
   "cell": "sqrt3",
   "cell_dims": null,
@@ -68,18 +68,19 @@
    0.1
   ],
   "observables": true,
-  "corr_rmax": 6
+  "corr_rmax": 6,
+  "complex": false
  },
  "metadata": {
-  "git": "441c44b0349843e397fc09028f6daad5a4419d80",
+  "git": "07f4ac9197911d29e645a519ed32148aadece355",
   "git_dirty": true,
   "bbh_tri": "0.1.0",
   "yastn": "1.6.2.dev320+g7ed8ad0e6",
   "torch": "2.14.1+cu126",
   "numpy": "2.5.4",
   "python": "3.14.3",
-  "host": "hgpn17",
-  "time": "2026-12-01T08:26:16+00:00",
+  "host": "hgpn01",
+  "time": "2026-12-01T09:28:58+00:00",
   "threads": "1"
  },
  "init": {
@@ -94,15 +95,15 @@
  },
  "sessions": [
   {
-   "git": "441c44b0349843e397fc09028f6daad5a4419d80",
+   "git": "07f4ac9197911d29e645a519ed32148aadece355",
    "git_dirty": true,
    "bbh_tri": "0.1.0",
    "yastn": "1.6.2.dev320+g7ed8ad0e6",
    "torch": "2.14.1+cu126",
    "numpy": "2.5.4",
    "python": "3.14.3",
-   "host": "hgpn17",
-   "time": "2026-12-01T08:26:16+00:00",
+   "host": "hgpn01",
+   "time": "2026-12-01T09:28:58+00:00",
    "threads": "1",
    "options": {
     "task": "variational",
@@ -113,7 +114,7 @@
     "theta_over_pi": 0.194,
     "D": 2,
     "seed": "AFM3_120",
-    "out": "/tmp/contract_max_steps_6e818gxj/max_steps/out",
+    "out": "/tmp/contract_max_steps_d6zb1pfl/max_steps/out",
     "sym": "dense",
     "cell": "sqrt3",
     "cell_dims": null,
@@ -140,11 +141,12 @@
      0.1
     ],
     "observables": true,
-    "corr_rmax": 6
+    "corr_rmax": 6,
+    "complex": false
    }
   }
  ],
- "wall_time": 2.0251877307891846,
+ "wall_time": 1.9199244976043701,
  "history": [
   {
    "step": 1,
@@ -164,7 +166,7 @@
     2,
     2
    ],
-   "time": 1.338454246520996,
+   "time": 1.2599856853485107,
    "chi": 8
   },
   {
@@ -184,7 +186,7 @@
    "ctm_sweeps": [
     2
    ],
-   "time": 0.658217191696167,
+   "time": 0.6315615177154541,
    "chi": 8
   }
  ],
@@ -381,10 +383,10 @@
    },
    "correlation_lengths": {
     "h": [
-     0.10753564262181314
+     0.10753564262237436
     ],
     "v": [
-     0.13468561074749824
+     0.13468561074749774
     ]
    }
   }

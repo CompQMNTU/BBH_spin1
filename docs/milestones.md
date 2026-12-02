@@ -171,6 +171,35 @@ Check runs (configs/check_seeds.yaml, check_jchi.yaml; Nano5 H100, dense; E = va
 
 Open: J_chi = −1.0 warm starts; CTM robustness for chiral states (a graceful stop with validation instead of an abort); `validation.correlations`, which the harness reads but this code does not write.
 
+## M6 prep — complex seeds at J_chi = 0 (2026-12-01)
+
+- `complex: true` (variational, seed): complex128 tensors plus complex Gaussian noise (relative size
+  `noise`) on every entry. Reason: at J_chi = 0 the energy is even under complex conjugation, so the
+  gradient at a real state has no imaginary part (test `test_real_start_has_no_imaginary_gradient_at_j_chi_0`)
+  and a real seed stays real. Works on sqrt3 (`unrolled`, `fp`) and patch cells (`unrolled`); FD checks
+  pass for fp on sqrt3 and unrolled on (2, 2) at J_chi = 0.
+- fp from a near-product start (noise 1e-3 on a product seed) fails, real or complex: the CTM keeps
+  an environment of dimension 1 and `fp_ctmrg`'s gauge fixing calls ARPACK on a 1x1 operator. Use a
+  `bp:` seed, a saved state or larger `noise`.
+- Checks (`configs/check_complex.yaml`, dense, D = 2, validated at chi = 8, 12; Nano5 jobs 511235,
+  511236; most chains end at the 100-step cap):
+
+  | Point | Seed (cell) | E (chi 12) | mean χ | mean \|χ\| |
+  |---|---|---|---|---|
+  | θ = 0, J₂ = 0 | AFM3_120 + complex (√3) | −1.7929886 | −2.8e−6 | 7.2e−6 |
+  | θ = 0, J₂ = 0 | random + complex (√3) | −1.7929873 | −9.1e−7 | 3.3e−5 |
+  | θ = 0, J₂ = 0.3 | STRIPE + complex (2, 2) | −1.6159771 | +2.1e−5 | 6.7e−5 |
+  | θ = 0.194π, J₂ = 0.082 | AFM3 + complex (√3) | 1.2615226 | +6.0e−4 | 8.7e−4 |
+  | θ = 0.194π, J₂ = 0.082 | random + complex (√3) | 1.2616517 | −2.8e−5 | 3.4e−4 |
+  | θ = 0.194π, J₂ = 0.082 | random + complex (2, 2) | 1.3107777 | +8.6e−5 | 8.6e−5 |
+  | same, J_chi = −1.0, 20 steps | AFM3 (√3) | 0.9546409 (incl. J_chi term) | +0.339 | 0.339 |
+  | same, J_chi = 0 warm start | the state above | 1.2836983 | −2.9e−5 | 1.2e−3 |
+
+- Cost, complex vs real, same state and chi (H100, D = 3, chi = 27, 15 steps from optimized D = 3 states,
+  job 511291): sqrt3 0.459 → 0.488 s per CTM sweep (×1.06), GPU peak 1.26 → 2.45 GB (×1.9); (2, 2)
+  0.782 → 0.823 s per sweep (×1.05), 5.51 → 11.11 GB (×2.0). Larger D not measured; complex128 doubles
+  the bytes per entry, so budget ×2 memory.
+
 ## Production layer (2026-10-23)
 Modules: `io.py` (state pickles; a `Chain` checkpoint loads as a state; atomic JSON; `metadata()` = git hash and dirty flag, bbh-tri/yastn/torch/numpy/python versions, host, time, threads, recorded in every result), `extrapolate.py` (paper method; `subsets` over consecutive D), `scan.py` (the M3 θ scan, moved from the script), `runs.py` (tasks: variational, validate, seed, line_scan, extrapolate, scan; option dicts checked against defaults, unknown keys raise), `cli.py` (`bbh-run CONFIG.yaml`, `runs:` batches with `--index` for job arrays, `{name}` templating, `--set`, `--dry-run`). `configs/` holds examples, `scripts/slurm/` a SLURM array template (not run: no cluster here) and `local_run.sh` (systemd memory cap, detached). `scripts/m3_theta_scan.py` and `scripts/m4_variational.py` keep their flags as wrappers, so existing runs resume unchanged.
 

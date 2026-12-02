@@ -23,7 +23,10 @@ STRIPE_V an even column count) and, with it, ``ad: unrolled``. TETRA is complex.
 
 Complex states: a seed with complex entries (TETRA, or a saved complex state) stays complex, and with
 ``J_chi`` != 0 every seed is made complex (the chirality term is complex; a real state cannot carry
-chirality).
+chirality). ``complex: true`` makes any seed complex at any J_chi and adds complex noise (relative size
+``noise``) to every entry: at J_chi = 0 the energy is even under complex conjugation (time reversal),
+so its gradient at a real state has no imaginary part and a real start stays real; the noise lets a
+chain reach a state that breaks time reversal (e.g. a chiral one). Default false: real seeds stay real.
 """
 
 import json
@@ -46,7 +49,7 @@ VARIATIONAL = {**COMMON, **NNN, "theta_over_pi": None, "D": None, "seed": None, 
                "ad": "unrolled", "device": "cpu", "max_hours": None, "tol_E": 1e-8, "tol_grad": 1e-6,
                "stall_window": 5, "stall_min_evals": 25, "stall_gain": 2e-8,
                "validate": True, "validate_chi": None, "validate_reserve_hours": 0, "schedule": None,
-               "observables": True, "corr_rmax": 6}
+               "observables": True, "corr_rmax": 6, "complex": False}
 
 # gradient of the CTM energy (variational.Chain): backpropagation through every sweep, or implicit
 # differentiation of the fixed point (fp_ctmrg; docs/ad_workflow.md §3)
@@ -60,7 +63,7 @@ VALIDATE = {**COMMON, **NNN, "state": None, "theta_over_pi": None, "sym": "dense
 
 SEED = {**COMMON, **NNN, "seed": None, "D": None, "theta_over_pi": None, "sym": "dense", "cell": "sqrt3", "cell_dims": None,
         "out": None,
-        "noise": 1e-3, "rng": 0, "schedule": None}
+        "noise": 1e-3, "rng": 0, "schedule": None, "complex": False}
 
 LINE_SCAN = {**COMMON, **NNN, "state": None, "theta_over_pi": None, "sym": "dense", "chi": None, "out": None,
              "steps": [1e-4, 3e-4, 1e-3, 3e-3, 1e-2], "max_sweeps": 60, "device": "cpu"}
@@ -118,7 +121,7 @@ def chi_list(chi, D):
 # ---- seeds --------------------------------------------------------------------------------
 
 def seed_state(spec, D, theta, sym="dense", noise=1e-3, rng=0, cell="sqrt3", schedule=None, cell_dims=None,
-               deadline=None, partial=None, partial_id=None, J2=0.0, K2=0.0, J_chi=0.0):
+               deadline=None, partial=None, partial_id=None, J2=0.0, K2=0.0, J_chi=0.0, complex_=False):
     """Numpy-backend PEPS at bond dimension D from a seed spec (module docstring). ``cell``,
     ``cell_dims``: ``lattice.geometry`` arguments for product-state seeds (a saved state brings its
     own geometry).
@@ -126,7 +129,9 @@ def seed_state(spec, D, theta, sym="dense", noise=1e-3, rng=0, cell="sqrt3", sch
     ``deadline`` stops an evolving seed (``bp...``) early: the state so far goes to ``partial``
     (a .pkl path; progress in PARTIAL.json) and None is returned. A later call with the same
     ``partial`` and ``partial_id`` (any JSON value naming the inputs) continues from it at the
-    first unfinished tau; one with another ``partial_id`` starts afresh."""
+    first unfinished tau; one with another ``partial_id`` starts afresh.
+
+    ``complex_``: complex128 tensors and complex noise on every entry (module docstring)."""
     from . import evolve, lattice, operators, states, variational as var
     from .hamiltonian import Model
 
@@ -137,7 +142,7 @@ def seed_state(spec, D, theta, sym="dense", noise=1e-3, rng=0, cell="sqrt3", sch
         return states.product_peps(geo, vs, ops, sublattice=sub if name in states.FOUR_SUBLATTICE else None)
 
     name = spec[3:] if spec.startswith("bp:") else spec
-    cplx = J_chi != 0 or (name in states.FOUR_SUBLATTICE and np.iscomplexobj(states.seed_vectors(name)))
+    cplx = J_chi != 0 or complex_ or (name in states.FOUR_SUBLATTICE and np.iscomplexobj(states.seed_vectors(name)))
     ops = operators.spin1(sym, **({"default_dtype": "complex128"} if cplx else {}))
     geo = None if os.path.exists(spec) or (spec.startswith("bp:") and os.path.exists(spec[3:])) \
         else lattice.geometry(cell, dims=cell_dims)
@@ -155,7 +160,7 @@ def seed_state(spec, D, theta, sym="dense", noise=1e-3, rng=0, cell="sqrt3", sch
             src = spec[3:]
             psi = io.load_state(src, ops.config) if os.path.exists(src) else product(src)
             done = 0
-        if J_chi:
+        if J_chi or complex_:
             psi = _complex(psi)
         res = evolve.evolve(psi, Model(theta, J2=J2, K2=K2, J_chi=J_chi), ops, D, schedule=taus[done:], deadline=deadline)
         if res.timed_out:
@@ -168,7 +173,7 @@ def seed_state(spec, D, theta, sym="dense", noise=1e-3, rng=0, cell="sqrt3", sch
         psi = states.random_product_peps(geo, ops, seed=rng)
     else:
         psi = product(spec)
-    if J_chi:
+    if J_chi or complex_:
         psi = _complex(psi)
     dims = [d for s in psi.sites() for d in psi[s].get_shape()[:4]]
     if max(dims) > D:
@@ -180,6 +185,8 @@ def seed_state(spec, D, theta, sym="dense", noise=1e-3, rng=0, cell="sqrt3", sch
                          "(e.g. an eigenstate seed that EnvBP does not entangle); use another seed or D")
     elif min(dims) < D:
         print(f"warning: symmetric seed has bond dimensions down to {min(dims)} < D = {D}; it stays so", flush=True)
+    if complex_:
+        psi = _complex_noise(psi, noise, rng)
     return psi
 
 
@@ -189,12 +196,30 @@ def _complex(psi):
     return fpeps.Peps(psi.geometry, tensors={s: psi[s].to(dtype="complex128") for s in psi.sites()})
 
 
+def _complex_noise(psi, noise, rng):
+    """``psi`` (complex128) + noise * (rms entry) * (x + i y) / sqrt(2) on every stored entry of every
+    tensor, x, y standard Gaussians (generator ``[rng, 1]``, apart from ``var.pad``'s ``rng``). Acts on
+    the tensors' flat data, so every symmetry works (blocks keep their charges)."""
+    import yastn.tn.fpeps as fpeps
+    if noise <= 0:
+        raise ValueError("complex: true needs noise > 0 (a real start stays real at J_chi = 0)")
+    gen = np.random.default_rng([int(rng), 1])
+    tensors = {}
+    for s in psi.sites():
+        t = psi[s]
+        a = np.asarray(t._data)
+        rms = np.sqrt(np.mean(np.abs(a) ** 2)) if a.size else 0.0
+        z = (gen.standard_normal(a.shape) + 1j * gen.standard_normal(a.shape)) / np.sqrt(2)
+        tensors[s] = t._replace(data=a + noise * rms * z)
+    return fpeps.Peps(psi.geometry, tensors=tensors)
+
+
 def run_seed(cfg):
     o = options(cfg, SEED, "seed")
     from . import measure, operators, evolve
     model = model_of(o)
     psi = seed_state(o["seed"], o["D"], model.theta, o["sym"], o["noise"], o["rng"], o["cell"], o["schedule"], o["cell_dims"],
-                     J2=model.J2, K2=model.K2, J_chi=model.J_chi)
+                     J2=model.J2, K2=model.K2, J_chi=model.J_chi, complex_=bool(o["complex"]))
     ops = operators.spin1(o["sym"])
     E, _ = measure.energy(psi, measure.ctm_env(psi, evolve.default_chi(o["D"])), ops, model)
     io.save_state(o["out"], psi)
@@ -300,6 +325,7 @@ def run_variational(cfg, log=print):
             partial = f"{out}.seed.pkl"  # an evolving seed cut by the deadline; resumed by the next run
             psi = (seed_state(o["seed"], D, theta, o["sym"], o["noise"], o["rng"], o["cell"], o["schedule"], o["cell_dims"],
                               deadline=opt_deadline, partial=partial, J2=model.J2, K2=model.K2, J_chi=model.J_chi,
+                              complex_=bool(o["complex"]),
                               partial_id={**run_info["init"], "D": D, **model_id(o), "sym": o["sym"]})
                    if k == 0 else io.load_state(_stage_checkpoint(out, chis, k - 1), np_config))
             if psi is None:
@@ -377,13 +403,16 @@ def _run_provenance(out, o):
     options of the first run that finds it, marked unverified, and later runs are held to them."""
     path = f"{out}.run.json"
     init = json.loads(json.dumps({k: o[k] for k in INIT_KEYS}))  # as stored (tuples become lists)
+    if o.get("complex"):  # only when set, so that the records of real runs stay unchanged
+        init["complex"] = True
+    keys = INIT_KEYS + ("complex",)
     if os.path.exists(path) and os.path.exists(f"{out}.pt"):  # no checkpoint: an earlier start failed
         info = io.read_json(path)
-        old = {k: info["init"].get(k) for k in INIT_KEYS}  # unverified ones too: the first claim binds
-        changed = sorted(k for k in INIT_KEYS if old[k] != init[k])
+        old = {k: info["init"].get(k) for k in keys}  # unverified ones too: the first claim binds
+        changed = sorted(k for k in keys if old[k] != init.get(k))
         if changed:
             raise ValueError(f"{out}: the chain was started with {({k: old[k] for k in changed})}, "
-                             f"not {({k: init[k] for k in changed})}; use another out")
+                             f"not {({k: init.get(k) for k in changed})}; use another out")
     elif os.path.exists(path) and io.read_json(path)["init"] == init:
         info = io.read_json(path)  # an unfinished start (e.g. a seed cut by max_hours) with these options
     else:
