@@ -10,6 +10,8 @@ s1') as tensordot(O, rdm, axes=((0, 1, 2, 3), (1, 0, 3, 2))) / Tr rdm; checked a
 ``measure_nn`` on a complex state with a non-Hermitian operator.
 """
 
+import contextlib
+
 import numpy as np
 import yastn
 import yastn.tn.fpeps as fpeps
@@ -22,6 +24,21 @@ from .hamiltonian import energy_per_site
 RDM_CLASSES = ("h", "v", "d", "nnn_d")
 # energy pseudo-classes of the J_chi term (hamiltonian.Model): J_chi * mean chirality per triangle kind
 TRIANGLE_CLASSES = {"tri_up": "up", "tri_down": "down"}
+_WINDOW_CHECKPOINT = False  # set by window_checkpoint()
+
+
+@contextlib.contextmanager
+def window_checkpoint(on=True):
+    """Within this context, :func:`bond_energy` runs each knight-window contraction under
+    ``torch.utils.checkpoint`` when autograd records it: the window's intermediates are recomputed in
+    the backward pass instead of stored. Same values and gradient; less memory, one more forward
+    pass of the knight windows. The knight terms dominate AD memory at K != 0 (12 windows per bond)."""
+    global _WINDOW_CHECKPOINT
+    old, _WINDOW_CHECKPOINT = _WINDOW_CHECKPOINT, bool(on)
+    try:
+        yield
+    finally:
+        _WINDOW_CHECKPOINT = old
 
 
 def ctm_env(psi, chi, corner_tol=1e-12, max_sweeps=200, truncation_f=None, return_info=False):
@@ -76,7 +93,14 @@ def bond_energy(psi, env, ops, bond, cls, J, K):
         return rdm_expectation(operators.h_bond(ops, J, K), bond_rdm(psi, env, bond, cls))
     terms = (operators.two_site_terms(ops, operators.h_bond(ops, J, K)) if operators.is_matrix_built(ops)
              else bbh_terms(ops, J, K))  # SymSpin1: S+ has no definite charge
-    return sum(c * env.measure_nsite_exact(A, B, sites=list(bond)) for c, A, B in terms)
+    window = lambda A, B: env.measure_nsite_exact(A, B, sites=list(bond))
+    if _WINDOW_CHECKPOINT:
+        import torch
+        if torch.is_grad_enabled():
+            from torch.utils.checkpoint import checkpoint
+            plain = window
+            window = lambda A, B: checkpoint(plain, A, B, use_reentrant=False)
+    return sum(c * window(A, B) for c, A, B in terms)
 
 
 def triangle_chirality(env, ops, sites):

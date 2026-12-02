@@ -1,0 +1,47 @@
+# Cost per optimization step at the harness chi (3D^2, 4D^2), dense, H100; rerun of cut2_cost.yaml with
+# noise 0.1 (with noise 0.01 the padded seeds kept the CTM rank below chi on sqrt3: E did not depend on chi)
+# and the log's chi_eff (largest corner dimension). (2, 2) D = 4 uses `window_checkpoint: true` (all D = 4
+# entries without it ran out of 80 GB in cut2_cost.yaml, even real chi = 48). Entries 24-25: D = 3 with the
+# option (its time and memory cost); 26-29: D = 4 without it at chi = 32, 40 (largest chi that fits without it).
+# Point: cut 2a, theta = 0.194 pi, J2 = 0.2. (2, 2): unrolled; sqrt3: fp. 8 steps, no validation.
+#   SET="max_hours=1.6" sbatch -p dev --time=02:00:00 --array=0-29 scripts/slurm/check_seeds.sbatch configs/cut2_cost2.yaml
+task: variational
+sym: dense
+device: cuda:0
+theta_over_pi: 0.194
+J2: 0.2
+noise: 0.1
+max_steps: 8
+validate: false
+max_hours: 1.6
+runs:
+  - {D: 2, chi: 12, cell: patch, cell_dims: [2, 2], ad: unrolled, seed: results/check_seeds/A_STRIPE_D2.pkl, complex: false, out: results/cut2_cost2/p22_D2_chi12_r}
+  - {D: 2, chi: 12, cell: patch, cell_dims: [2, 2], ad: unrolled, seed: results/check_seeds/A_STRIPE_D2.pkl, complex: true, out: results/cut2_cost2/p22_D2_chi12_c}
+  - {D: 2, chi: 16, cell: patch, cell_dims: [2, 2], ad: unrolled, seed: results/check_seeds/A_STRIPE_D2.pkl, complex: false, out: results/cut2_cost2/p22_D2_chi16_r}
+  - {D: 2, chi: 16, cell: patch, cell_dims: [2, 2], ad: unrolled, seed: results/check_seeds/A_STRIPE_D2.pkl, complex: true, out: results/cut2_cost2/p22_D2_chi16_c}
+  - {D: 3, chi: 27, cell: patch, cell_dims: [2, 2], ad: unrolled, seed: results/check_seeds/A_STRIPE_D3.pkl, complex: false, out: results/cut2_cost2/p22_D3_chi27_r}
+  - {D: 3, chi: 27, cell: patch, cell_dims: [2, 2], ad: unrolled, seed: results/check_seeds/A_STRIPE_D3.pkl, complex: true, out: results/cut2_cost2/p22_D3_chi27_c}
+  - {D: 3, chi: 36, cell: patch, cell_dims: [2, 2], ad: unrolled, seed: results/check_seeds/A_STRIPE_D3.pkl, complex: false, out: results/cut2_cost2/p22_D3_chi36_r}
+  - {D: 3, chi: 36, cell: patch, cell_dims: [2, 2], ad: unrolled, seed: results/check_seeds/A_STRIPE_D3.pkl, complex: true, out: results/cut2_cost2/p22_D3_chi36_c}
+  - {D: 4, chi: 48, cell: patch, cell_dims: [2, 2], ad: unrolled, seed: results/check_seeds/A_STRIPE_D3.pkl, complex: false, window_checkpoint: true, out: results/cut2_cost2/p22_D4_chi48_r_wc}
+  - {D: 4, chi: 48, cell: patch, cell_dims: [2, 2], ad: unrolled, seed: results/check_seeds/A_STRIPE_D3.pkl, complex: true, window_checkpoint: true, out: results/cut2_cost2/p22_D4_chi48_c_wc}
+  - {D: 4, chi: 64, cell: patch, cell_dims: [2, 2], ad: unrolled, seed: results/check_seeds/A_STRIPE_D3.pkl, complex: false, window_checkpoint: true, out: results/cut2_cost2/p22_D4_chi64_r_wc}
+  - {D: 4, chi: 64, cell: patch, cell_dims: [2, 2], ad: unrolled, seed: results/check_seeds/A_STRIPE_D3.pkl, complex: true, window_checkpoint: true, out: results/cut2_cost2/p22_D4_chi64_c_wc}
+  - {D: 3, chi: 27, cell: sqrt3, ad: fp, seed: results/check_seeds/C_AFM3_D3.pkl, complex: false, out: results/cut2_cost2/s3_D3_chi27_r}
+  - {D: 3, chi: 27, cell: sqrt3, ad: fp, seed: results/check_seeds/C_AFM3_D3.pkl, complex: true, out: results/cut2_cost2/s3_D3_chi27_c}
+  - {D: 3, chi: 36, cell: sqrt3, ad: fp, seed: results/check_seeds/C_AFM3_D3.pkl, complex: false, out: results/cut2_cost2/s3_D3_chi36_r}
+  - {D: 3, chi: 36, cell: sqrt3, ad: fp, seed: results/check_seeds/C_AFM3_D3.pkl, complex: true, out: results/cut2_cost2/s3_D3_chi36_c}
+  - {D: 4, chi: 48, cell: sqrt3, ad: fp, seed: results/check_seeds/C_AFM3_D3.pkl, complex: false, out: results/cut2_cost2/s3_D4_chi48_r}
+  - {D: 4, chi: 48, cell: sqrt3, ad: fp, seed: results/check_seeds/C_AFM3_D3.pkl, complex: true, out: results/cut2_cost2/s3_D4_chi48_c}
+  - {D: 4, chi: 64, cell: sqrt3, ad: fp, seed: results/check_seeds/C_AFM3_D3.pkl, complex: false, out: results/cut2_cost2/s3_D4_chi64_r}
+  - {D: 4, chi: 64, cell: sqrt3, ad: fp, seed: results/check_seeds/C_AFM3_D3.pkl, complex: true, out: results/cut2_cost2/s3_D4_chi64_c}
+  - {D: 5, chi: 75, cell: sqrt3, ad: fp, seed: results/check_seeds/C_AFM3_D3.pkl, complex: false, out: results/cut2_cost2/s3_D5_chi75_r}
+  - {D: 5, chi: 75, cell: sqrt3, ad: fp, seed: results/check_seeds/C_AFM3_D3.pkl, complex: true, out: results/cut2_cost2/s3_D5_chi75_c}
+  - {D: 5, chi: 100, cell: sqrt3, ad: fp, seed: results/check_seeds/C_AFM3_D3.pkl, complex: false, out: results/cut2_cost2/s3_D5_chi100_r}
+  - {D: 5, chi: 100, cell: sqrt3, ad: fp, seed: results/check_seeds/C_AFM3_D3.pkl, complex: true, out: results/cut2_cost2/s3_D5_chi100_c}
+  - {D: 3, chi: 36, cell: patch, cell_dims: [2, 2], ad: unrolled, seed: results/check_seeds/A_STRIPE_D3.pkl, complex: false, window_checkpoint: true, out: results/cut2_cost2/p22_D3_chi36_r_wc}
+  - {D: 3, chi: 36, cell: patch, cell_dims: [2, 2], ad: unrolled, seed: results/check_seeds/A_STRIPE_D3.pkl, complex: true, window_checkpoint: true, out: results/cut2_cost2/p22_D3_chi36_c_wc}
+  - {D: 4, chi: 32, cell: patch, cell_dims: [2, 2], ad: unrolled, seed: results/check_seeds/A_STRIPE_D3.pkl, complex: false, out: results/cut2_cost2/p22_D4_chi32_r}
+  - {D: 4, chi: 32, cell: patch, cell_dims: [2, 2], ad: unrolled, seed: results/check_seeds/A_STRIPE_D3.pkl, complex: true, out: results/cut2_cost2/p22_D4_chi32_c}
+  - {D: 4, chi: 40, cell: patch, cell_dims: [2, 2], ad: unrolled, seed: results/check_seeds/A_STRIPE_D3.pkl, complex: false, out: results/cut2_cost2/p22_D4_chi40_r}
+  - {D: 4, chi: 40, cell: patch, cell_dims: [2, 2], ad: unrolled, seed: results/check_seeds/A_STRIPE_D3.pkl, complex: true, out: results/cut2_cost2/p22_D4_chi40_c}

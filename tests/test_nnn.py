@@ -148,3 +148,26 @@ def test_variational_fp_on_sqrt3_with_j2_from_bp(tmp_path, name, cplx):
     assert rec["init"]["bp_gates"] == "nn" and rec["status"] in ("max_steps", "converged", "stalled")
     assert {"nnn_d", "nnn_k1", "nnn_k2"} <= set(next(iter(rec["validation"]["class_energies"].values())))
     assert (rec["validation"]["chirality"]["mean_abs"] > 0) == cplx
+
+
+@pytest.mark.ad
+def test_window_checkpoint_keeps_loss_and_gradient():
+    """measure.window_checkpoint recomputes the knight windows in the backward pass: same loss and
+    gradient (to roundoff) at K != 0 on (2, 2), complex."""
+    torch = pytest.importorskip("torch")
+    from bbh_tri import runs, variational as var
+    model = Model(0.194 * np.pi, J2=0.2)
+    psi = runs.seed_state("STRIPE", 2, model.theta, cell="patch", cell_dims=[2, 2], noise=0.3, complex_=True)
+    out = []
+    for on in (False, True):
+        ch = var.Chain(var.convert(psi, var.torch_ops(dtype="complex128").config), model,
+                       var.torch_ops(dtype="complex128"), 8, window_checkpoint=on)
+        with var.exact_svd_backward(ch.kept_degenerate):
+            E, by_class = ch.loss()
+            E.backward()
+        assert {"nnn_k1", "nnn_k2"} <= set(by_class) and ch.chi_eff() <= 8
+        out.append((float(E), [p.grad.clone() for p in ch.params]))
+    assert out[0][0] == pytest.approx(out[1][0], abs=1e-12)
+    for g0, g1 in zip(out[0][1], out[1][1]):
+        assert torch.allclose(g0, g1, rtol=1e-9, atol=1e-12)
+    assert runs.VARIATIONAL["window_checkpoint"] is False  # opt-in; default unchanged
