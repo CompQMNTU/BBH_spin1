@@ -71,3 +71,27 @@ def test_su3_product_state_energy(ops, geometry):
     assert e_site == pytest.approx(3 / np.sqrt(2), abs=1e-12)
     for k in ("h", "v", "d"):
         assert e_class[k] == pytest.approx(1 / np.sqrt(2), abs=1e-12)
+
+
+@pytest.mark.parametrize("sym", ["dense", "U1"])
+@pytest.mark.parametrize("J, K", [(1.0, 0.0), (0.3, 0.7), (0.5, 1.0), (-0.2, -1.1)])
+def test_window_terms_reproduce_bond_operator(sym, J, K):
+    """constant + sum c A ⊗ B of measure.window_terms equals J S·S + K (S·S)^2 as a 9x9 matrix
+    (spin-1 identity Q·Q = 2 (S·S)^2 + S·S - 8/3); 8 products instead of 12 when K != 0."""
+    from bbh_tri import measure, operators
+    o = operators.spin1(sym)
+    const, terms = measure.window_terms(o, J, K)
+    M = const * np.eye(9) + sum(c * np.kron(operators.as_matrix(o, A), operators.as_matrix(o, B)) for c, A, B in terms)
+    assert np.allclose(M, operators.as_matrix(o, operators.h_bond(o, J, K)), atol=1e-13)
+    assert len(terms) == (3 if K == 0 else 5 if J == K / 2 else 8)
+
+
+def test_knight_energy_matches_twelve_window_sum(entangled):
+    """bond_energy on a knight bond (8 windows) equals the 12-window sum of measure.bbh_terms."""
+    from bbh_tri import measure, operators
+    psi, env = entangled
+    o = operators.spin1("dense")
+    J, K = np.cos(0.194 * np.pi), np.sin(0.194 * np.pi)
+    bond = [Site(1, 0), Site(0, 2)]
+    ref = sum(c * env.measure_nsite_exact(A, B, sites=bond) for c, A, B in measure.bbh_terms(o, J, K))
+    assert measure.bond_energy(psi, env, o, bond, "nnn_k1", J, K) == pytest.approx(ref, abs=1e-12)

@@ -87,12 +87,35 @@ def bbh_terms(ops, J, K):
     return out
 
 
+def window_terms(ops, J, K):
+    """(constant, [(coefficient, A, B)]) with J S·S + K (S·S)^2 = constant + sum coefficient A ⊗ B,
+    in the fewest products of single-site operators of definite charge: 3 for S·S and 5 for Q·Q.
+
+    Spin 1: Q·Q = 2 (S·S)^2 + S·S - 8/3, so h = (J - K/2) S·S + (K/2) Q·Q + 4K/3 (8 window
+    contractions per bond instead of the 12 of :func:`bbh_terms`). With Q_ab = S_a S_b + S_b S_a -
+    (4/3) delta_ab and C± = S± Sz + Sz S±:
+    Q·Q = S+² ⊗ S-² + S-² ⊗ S+² + C+ ⊗ C- + C- ⊗ C+ + (2/3) (3 Sz² - 2) ⊗ (3 Sz² - 2).
+    """
+    if K == 0:
+        return 0.0, bbh_terms(ops, J, 0)
+    Sz, Sp, Sm = ops.sz(), ops.sp(), ops.sm()
+    a = J - K / 2
+    out = [(a * c, X, Y) for c, X, Y in [(1.0, Sz, Sz), (0.5, Sp, Sm), (0.5, Sm, Sp)]] if a != 0 else []
+    Cp, Cm = Sp @ Sz + Sz @ Sp, Sm @ Sz + Sz @ Sm
+    T0 = 3 * (Sz @ Sz) - 2 * ops.I()
+    out += [(K / 2 * c, X, Y) for c, X, Y in [(1.0, Sp @ Sp, Sm @ Sm), (1.0, Sm @ Sm, Sp @ Sp), (1.0, Cp, Cm),
+                                             (1.0, Cm, Cp), (2 / 3, T0, T0)]]
+    return 4 * K / 3, out
+
+
 def bond_energy(psi, env, ops, bond, cls, J, K):
     """<J S·S + K (S·S)^2> on one bond."""
     if cls in RDM_CLASSES:
         return rdm_expectation(operators.h_bond(ops, J, K), bond_rdm(psi, env, bond, cls))
-    terms = (operators.two_site_terms(ops, operators.h_bond(ops, J, K)) if operators.is_matrix_built(ops)
-             else bbh_terms(ops, J, K))  # SymSpin1: S+ has no definite charge
+    if operators.is_matrix_built(ops):  # SymSpin1: S+ has no definite charge
+        const, terms = 0.0, operators.two_site_terms(ops, operators.h_bond(ops, J, K))
+    else:
+        const, terms = window_terms(ops, J, K)
     window = lambda A, B: env.measure_nsite_exact(A, B, sites=list(bond))
     if _WINDOW_CHECKPOINT:
         import torch
@@ -100,7 +123,7 @@ def bond_energy(psi, env, ops, bond, cls, J, K):
             from torch.utils.checkpoint import checkpoint
             plain = window
             window = lambda A, B: checkpoint(plain, A, B, use_reentrant=False)
-    return sum(c * window(A, B) for c, A, B in terms)
+    return const + sum(c * window(A, B) for c, A, B in terms)
 
 
 def triangle_chirality(env, ops, sites):

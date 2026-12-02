@@ -120,6 +120,10 @@ def test_bp_gates_record_key(tmp_path):
     assert runs.bp_gates({**o, "cell": "patch", "cell_dims": [2, 2]}) is None
     assert runs.bp_gates({**o, "seed": "AFQ"}) is None  # not a BP start
     assert runs.bp_gates({**o, "J2": 0.0, "K2": 0.1}) == "nn"
+    assert runs.bp_gates({**o, "cell": "patch", "cell_dims": [2, 2], "bp_gates": "nn"}) == "nn"  # on request
+    assert runs.bp_gates({**o, "J2": 0.0, "bp_gates": "nn"}) is None  # nothing left out
+    with pytest.raises(ValueError, match="bp_gates"):
+        runs.bp_gates({**o, "bp_gates": "full"})
     info = runs._run_provenance(str(tmp_path / "r"), o, bp_gates="nn")
     assert info["init"]["bp_gates"] == "nn"
     assert "bp_gates" not in runs._run_provenance(str(tmp_path / "s"), {**o, "J2": 0.0})["init"]
@@ -171,3 +175,12 @@ def test_window_checkpoint_keeps_loss_and_gradient():
     for g0, g1 in zip(out[0][1], out[1][1]):
         assert torch.allclose(g0, g1, rtol=1e-9, atol=1e-12)
     assert runs.VARIATIONAL["window_checkpoint"] is False  # opt-in; default unchanged
+
+
+def test_bp_gates_nn_on_patch_cell(capsys):
+    """bp_gates = "nn": NN-only BP start also where NNN paths exist ((2, 2)); the state reaches D."""
+    from bbh_tri import runs
+    psi = runs.seed_state("bp:STRIPE", 2, 0.194 * np.pi, cell="patch", cell_dims=[2, 2], J2=0.25,
+                          schedule=(0.1,), bp_gates="nn")
+    assert "bp_gates = nn" in capsys.readouterr().out
+    assert all(d == 2 for s in psi.sites() for d in psi[s].get_shape()[:4])
