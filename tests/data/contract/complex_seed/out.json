@@ -40,7 +40,7 @@
   "theta_over_pi": 0.1,
   "D": 2,
   "seed": "AFM3_120",
-  "out": "/tmp/contract_complex_seed_hx5ycsyg/complex_seed/out",
+  "out": "/tmp/contract_complex_seed_f3utlnhn/complex_seed/out",
   "sym": "dense",
   "cell": "sqrt3",
   "cell_dims": null,
@@ -68,10 +68,13 @@
   ],
   "observables": true,
   "corr_rmax": 6,
-  "complex": true
+  "complex": true,
+  "window_checkpoint": false,
+  "bp_gates": null,
+  "ad_tail": null
  },
  "metadata": {
-  "git": "6fcf02c210e748b4b88c8a796a039ba91d47d710",
+  "git": "9702c68c18618bba71dc9f6798ed59abb6e9f49b",
   "git_dirty": true,
   "bbh_tri": "0.1.0",
   "yastn": "1.6.2.dev320+g7ed8ad0e6",
@@ -79,7 +82,7 @@
   "numpy": "2.5.4",
   "python": "3.14.3",
   "host": "hgpn03",
-  "time": "2026-12-02T07:50:14+00:00",
+  "time": "2026-12-08T14:40:40+00:00",
   "threads": "1"
  },
  "init": {
@@ -95,7 +98,7 @@
  },
  "sessions": [
   {
-   "git": "6fcf02c210e748b4b88c8a796a039ba91d47d710",
+   "git": "9702c68c18618bba71dc9f6798ed59abb6e9f49b",
    "git_dirty": true,
    "bbh_tri": "0.1.0",
    "yastn": "1.6.2.dev320+g7ed8ad0e6",
@@ -103,7 +106,7 @@
    "numpy": "2.5.4",
    "python": "3.14.3",
    "host": "hgpn03",
-   "time": "2026-12-02T07:50:14+00:00",
+   "time": "2026-12-08T14:40:40+00:00",
    "threads": "1",
    "options": {
     "task": "variational",
@@ -114,7 +117,7 @@
     "theta_over_pi": 0.1,
     "D": 2,
     "seed": "AFM3_120",
-    "out": "/tmp/contract_complex_seed_hx5ycsyg/complex_seed/out",
+    "out": "/tmp/contract_complex_seed_f3utlnhn/complex_seed/out",
     "sym": "dense",
     "cell": "sqrt3",
     "cell_dims": null,
@@ -142,11 +145,14 @@
     ],
     "observables": true,
     "corr_rmax": 6,
-    "complex": true
+    "complex": true,
+    "window_checkpoint": false,
+    "bp_gates": null,
+    "ad_tail": null
    }
   }
  ],
- "wall_time": 1.1260077953338623,
+ "wall_time": 1.1378583908081055,
  "history": [
   {
    "step": 1,
@@ -165,7 +171,7 @@
     2,
     2
    ],
-   "time": 0.8222031593322754,
+   "time": 0.8324604034423828,
    "chi": 8
   },
   {
@@ -183,7 +189,7 @@
    "ctm_sweeps": [
     2
    ],
-   "time": 0.2766430377960205,
+   "time": 0.2781805992126465,
    "chi": 8
   }
  ],
@@ -376,10 +382,10 @@
    },
    "correlation_lengths": {
     "h": [
-     0.16596048215587542
+     0.16596048215587547
     ],
     "v": [
-     0.14201090094750227
+     0.14201090094750238
     ]
    }
   }
