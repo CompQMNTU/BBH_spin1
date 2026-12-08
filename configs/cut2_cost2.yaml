@@ -3,6 +3,20 @@
 # and the log's chi_eff (largest corner dimension). (2, 2) D = 4 uses `window_checkpoint: true` (all D = 4
 # entries without it ran out of 80 GB in cut2_cost.yaml, even real chi = 48). Entries 24-25: D = 3 with the
 # option (its time and memory cost); 26-29: D = 4 without it at chi = 32, 40 (largest chi that fits without it).
+# Entries 30-31: complex (2, 2) D = 4 on an H200 (normal2). Entries 9 and 11 ran out of 140 GB there too (job 516696):
+# unrolled AD stores every CTM sweep (~2 GB per sweep complex at D = 4), and the noise-0.1 stripe start needs up to
+# ~60 sweeps at line-search points. These start from the converged D = 3 chiral state at this point (cut2_check
+# entry 20) with noise 0.02 and cap the sweeps at 40 (~90 GB); a trial point that needs more is retried.
+# Job 518098: chi_eff stayed 14 at both chi (16 sweeps, 8.9 s/step, 5 GB): the padding is too small to fill the
+# environment, so 30-31 do not measure the cost. Entries 32-33: the same with noise 0.1.
+#   SET="max_hours=1.6" sbatch -p normal2 --gres=gpu:H200:1 --time=02:00:00 --array=32,33 scripts/slurm/check_seeds.sbatch configs/cut2_cost2.yaml
+# Run instead on dev (H100 80 GB; the harness queue held both p_normal slots), sweeps capped at 25 to fit (job 518564):
+#   SET="max_hours=1.6 max_sweeps=25" sbatch -p dev --time=02:00:00 --array=32,33 scripts/slurm/check_seeds.sbatch configs/cut2_cost2.yaml
+# Jobs 518564 (32-33): chi_eff 17 at both chi: the chiral state's corner spectrum falls below svd_tol 1e-8 after
+# ~17 values, so these do not measure the full-chi cost either. Stripe starts do (chi_eff 31-45), but need 25-110
+# sweeps per evaluation (520626: NoFixedPointError at a 25-sweep cap). Entry 9 with ad_tail (jobs 521367, 521379):
+#   SET="max_hours=1.6 max_sweeps=150 ad_tail=10" sbatch -p dev --time=02:00:00 --array=9 scripts/slurm/check_seeds.sbatch configs/cut2_cost2.yaml
+# steps 2-8: sweeps up to 109, chi_eff 45-23, 17-173 s/step, GPU peak 43 GB (H100); step 9 FD check passes (<= 1.5e-7).
 # Point: cut 2a, theta = 0.194 pi, J2 = 0.2. (2, 2): unrolled; sqrt3: fp. 8 steps, no validation.
 #   SET="max_hours=1.6" sbatch -p dev --time=02:00:00 --array=0-29 scripts/slurm/check_seeds.sbatch configs/cut2_cost2.yaml
 task: variational
@@ -45,3 +59,7 @@ runs:
   - {D: 4, chi: 32, cell: patch, cell_dims: [2, 2], ad: unrolled, seed: results/check_seeds/A_STRIPE_D3.pkl, complex: true, out: results/cut2_cost2/p22_D4_chi32_c}
   - {D: 4, chi: 40, cell: patch, cell_dims: [2, 2], ad: unrolled, seed: results/check_seeds/A_STRIPE_D3.pkl, complex: false, out: results/cut2_cost2/p22_D4_chi40_r}
   - {D: 4, chi: 40, cell: patch, cell_dims: [2, 2], ad: unrolled, seed: results/check_seeds/A_STRIPE_D3.pkl, complex: true, out: results/cut2_cost2/p22_D4_chi40_c}
+  - {D: 4, chi: 48, cell: patch, cell_dims: [2, 2], ad: unrolled, seed: results/cut2_check/2a_TETRA_D3_nn.pkl, complex: true, noise: 0.02, max_sweeps: 40, window_checkpoint: true, out: results/cut2_cost2/p22_D4_chi48_c_tetra}
+  - {D: 4, chi: 64, cell: patch, cell_dims: [2, 2], ad: unrolled, seed: results/cut2_check/2a_TETRA_D3_nn.pkl, complex: true, noise: 0.02, max_sweeps: 40, window_checkpoint: true, out: results/cut2_cost2/p22_D4_chi64_c_tetra}
+  - {D: 4, chi: 48, cell: patch, cell_dims: [2, 2], ad: unrolled, seed: results/cut2_check/2a_TETRA_D3_nn.pkl, complex: true, noise: 0.1, max_sweeps: 40, window_checkpoint: true, out: results/cut2_cost2/p22_D4_chi48_c_tetra_n01}
+  - {D: 4, chi: 64, cell: patch, cell_dims: [2, 2], ad: unrolled, seed: results/cut2_check/2a_TETRA_D3_nn.pkl, complex: true, noise: 0.1, max_sweeps: 40, window_checkpoint: true, out: results/cut2_cost2/p22_D4_chi64_c_tetra_n01}

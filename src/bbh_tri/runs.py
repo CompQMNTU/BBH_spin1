@@ -56,7 +56,7 @@ VARIATIONAL = {**COMMON, **NNN, "theta_over_pi": None, "D": None, "seed": None, 
                "stall_window": 5, "stall_min_evals": 25, "stall_gain": 2e-8,
                "validate": True, "validate_chi": None, "validate_reserve_hours": 0, "schedule": None,
                "observables": True, "corr_rmax": 6, "complex": False,
-               "window_checkpoint": False, "bp_gates": None}
+               "window_checkpoint": False, "bp_gates": None, "ad_tail": None}
 
 # gradient of the CTM energy (variational.Chain): backpropagation through every sweep, or implicit
 # differentiation of the fixed point (fp_ctmrg; docs/ad_workflow.md §3)
@@ -306,7 +306,7 @@ def run_variational(cfg, log=print):
     def make_chain(k, psi):
         ck = _stage_checkpoint(out, chis, k)
         return var.Chain(psi, model, ops, chis[k], max_sweeps=o["max_sweeps"], ad=o["ad"],
-                         window_checkpoint=bool(o["window_checkpoint"]), checkpoint=ck,
+                         window_checkpoint=bool(o["window_checkpoint"]), ad_tail=o["ad_tail"], checkpoint=ck,
                          log=lambda s: log(f"[chi {chis[k]}] {s}" if len(chis) > 1 else s))
 
     def load_chain(k):

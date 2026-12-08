@@ -163,7 +163,8 @@ class Chain:
 
     def __init__(self, psi, model, ops, chi, corner_tol=1e-9, max_sweeps=100, svd_tol=1e-8,
                  eps_multiplet=1e-6, kept_degenerate="zero", ad="unrolled", history=20, lr=1.0, max_ls=20,
-                 fd_check_every=10, fd_rtol=1e-3, checkpoint=None, log=None, window_checkpoint=False):
+                 fd_check_every=10, fd_rtol=1e-3, checkpoint=None, log=None, window_checkpoint=False,
+                 ad_tail=None):
         import torch
         self.torch = torch
         if ad not in ("fp", "unrolled"):
@@ -176,6 +177,15 @@ class Chain:
         # recompute the knight windows in the backward pass (measure.window_checkpoint); not in meta,
         # since it changes memory and time only, so a checkpoint resumes with either value
         self.window_checkpoint = bool(window_checkpoint)
+        # ad='unrolled' with ad_tail=k: converge the CTM without the graph, then backpropagate through k
+        # more sweeps from the converged environment only (memory of k sweeps instead of all of them;
+        # gradient error ~ rho^k for CTM contraction rate rho, checked by check_gradient). Not in meta:
+        # it changes neither the loss nor the fixed point, so a checkpoint resumes with either value
+        if ad_tail is not None:
+            if ad != "unrolled" or int(ad_tail) < 1:
+                raise ValueError(f"ad_tail needs ad='unrolled' and an integer >= 1, got ad={ad!r}, ad_tail={ad_tail!r}")
+            ad_tail = int(ad_tail)
+        self.ad_tail = ad_tail
         self.template = psi
         self.sites = psi.sites()
         # unit-norm start: the loss is invariant under rescaling a tensor, but the raw gradient scales
@@ -241,7 +251,10 @@ class Chain:
 
         ``ad='fp'``: implicit differentiation of the CTM fixed point (``fp_ctmrg``; its output is
         silenced). ``ad='unrolled'``: plain backpropagation through every CTM sweep, which needs no
-        gauge fixing of the fixed point (memory grows with the number of sweeps).
+        gauge fixing of the fixed point (memory grows with the number of sweeps). With ``ad_tail=k``
+        the CTM first converges without the graph (``max_sweeps`` caps these sweeps only), then k
+        sweeps from that environment are recorded: the loss is the energy after them, the gradient
+        drops the dependence of the converged start on the tensors (error ~ rho^k).
         """
         from yastn.tn.fpeps.envs.fixed_pt import NoFixedPointError, fp_ctmrg
         psi = self.peps()
@@ -254,11 +267,21 @@ class Chain:
                                ctm_opts_fp={"opts_svd": {"policy": "fullrank"}})
         else:
             o = self.ctm_fwd
-            info = env.iterate_(opts_svd=o["opts_svd"], method=o["method"], max_sweeps=o["max_sweeps"],
-                                corner_tol=o["corner_tol"], use_qr=o["use_qr"], truncation_f=self.truncation_f)
+            kw = {"opts_svd": o["opts_svd"], "method": o["method"], "use_qr": o["use_qr"],
+                  "truncation_f": self.truncation_f}
+            if self.ad_tail:
+                with self.torch.no_grad():
+                    env0 = fpeps.EnvCTM(self.peps(detach=True), init="eye")
+                    info = env0.iterate_(max_sweeps=o["max_sweeps"], corner_tol=o["corner_tol"], **kw)
+            else:
+                info = env.iterate_(max_sweeps=o["max_sweeps"], corner_tol=o["corner_tol"], **kw)
             self.sweeps.append(info.sweeps)
             if not info.converged:
                 raise NoFixedPointError(code=1, message=f"CTM not converged: {info}")
+            if self.ad_tail:
+                env = fpeps.EnvCTM(psi, init=None)
+                env.env = env0.env.copy()  # converged corners and edges, no graph
+                env.iterate_(max_sweeps=self.ad_tail, corner_tol=None, **kw)
         self.n_evals += 1
         self.last_env = env
         with measure.window_checkpoint(self.window_checkpoint):
@@ -300,12 +323,14 @@ class Chain:
         entry = {"step": len(self.history) + 1, "energy": E, "class_energies": by_class,
                  "grad_norm": g, "evals": self.n_evals - n0, "zeroed_pairs": zeroed_pairs() - z0,
                  "zeroed_grad": zeroed_grad, "ctm_sweeps": self.sweeps[s0:]}
-        if zeroed_grad and (self._last_fd_step is None
-                                      or entry["step"] - self._last_fd_step >= self.fd_check_every):
+        # ad_tail truncates the backward pass, so its gradient is checked like a zeroed one
+        if (zeroed_grad or self.ad_tail) and (self._last_fd_step is None
+                                              or entry["step"] - self._last_fd_step >= self.fd_check_every):
             ok, checks, tol = self.check_gradient(seed=entry["step"])
             entry["fd_check"] = checks
             if not ok:
-                raise DegenerateSVDWarning(f"gradient with zeroed degenerate pairs fails the FD check "
+                what = "zeroed degenerate pairs" if zeroed_grad else f"ad_tail = {self.ad_tail}"
+                raise DegenerateSVDWarning(f"gradient with {what} fails the FD check "
                                            f"(tolerance {tol:.2e}): (AD, FD) = {checks}")
             self._last_fd_step = entry["step"]
         entry["time"] = time.time() - t0
@@ -437,6 +462,7 @@ class Chain:
                 "template": peps_to_dict(self.template),
                 "n_evals": self.n_evals,
                 "last_fd_step": self._last_fd_step,
+                "ad_tail": self.ad_tail,
                 "meta": self.meta}
 
     def save(self, path):
@@ -459,6 +485,8 @@ class Chain:
         self.history = list(d["history"])
         self.n_evals = d["n_evals"]
         self._last_fd_step = d["last_fd_step"]
+        if d.get("ad_tail") != self.ad_tail:  # another gradient than the one last checked: check the next step
+            self._last_fd_step = None
         return self
 
 

@@ -5,6 +5,19 @@ seed names `bp:<SEED>`, exit codes, cost per step, `uv.lock`), from `f865897` (t
 Each change has a "Harness impact" line. After the merge, the same content goes to a `handover` issue
 in `yingjerkao/S1TriangularHarness` (CLAUDE.md, Git / GitHub).
 
+## Unreleased: truncated AD backward (branch `ad-tail-unroll`, on top of `sqrt3-nnn-start`)
+
+- **New option** `ad_tail` (default null) for `variational` with `ad: unrolled`: the CTM converges without
+  the autograd graph, then the gradient is backpropagated through `ad_tail` more sweeps from the converged
+  environment only. GPU memory then scales with `ad_tail`, not with the sweeps the CTM needs (unrolled
+  AD stores every sweep: complex (2, 2) D = 4 stripe starts need 25–62 sweeps per evaluation, ~2 GB each,
+  which fits no GPU, jobs 513250, 516696, 520626). The loss is unchanged; the gradient drops a term
+  ~ρ^k (ρ: CTM contraction rate per sweep), so `step()` FD-checks it on the first step and every
+  `fd_check_every` steps (as for zeroed degenerate pairs). `max_sweeps` then caps only the graph-free
+  sweeps. Not part of the checkpoint meta: a run resumes with or without it.
+  - Harness impact: new key `options.ad_tail` in every out.json; set it for (2, 2) at D = 4 (cost table
+    in the handover); `ad_tail` with `ad: fp` or < 1 raises ValueError.
+
 ## Unreleased: √3 start at J₂ ≠ 0 (branch `sqrt3-nnn-start`)
 
 - **Changed behaviour (was an error):** `bp`, `bp:<SEED>` and `bp:PATH` on a cell without NNN gate paths
