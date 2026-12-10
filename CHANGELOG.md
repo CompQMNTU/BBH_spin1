@@ -14,7 +14,8 @@ in `yingjerkao/S1TriangularHarness` (CLAUDE.md, Git / GitHub).
   which fits no GPU, jobs 513250, 516696, 520626). The loss is unchanged; the gradient drops a term
   ~ρ^k (ρ: CTM contraction rate per sweep), so `step()` FD-checks it on the first step and every
   `fd_check_every` steps (as for zeroed degenerate pairs). `max_sweeps` then caps only the graph-free
-  sweeps. Not part of the checkpoint meta: a run resumes with or without it.
+  sweeps. Not part of the checkpoint meta: a run resumes with or without it (a resume with another
+  `ad_tail` starts a fresh L-BFGS history and FD-checks the next step).
   - Harness impact: new key `options.ad_tail` in every out.json; set it for (2, 2) at D = 4 (cost table
     in the handover); `ad_tail` with `ad: fp` or < 1 raises ValueError.
 

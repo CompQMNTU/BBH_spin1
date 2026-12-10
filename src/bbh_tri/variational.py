@@ -485,7 +485,10 @@ class Chain:
         self.history = list(d["history"])
         self.n_evals = d["n_evals"]
         self._last_fd_step = d["last_fd_step"]
-        if d.get("ad_tail") != self.ad_tail:  # another gradient than the one last checked: check the next step
+        if d.get("ad_tail") != self.ad_tail:
+            # the L-BFGS curvature pairs and the last check belong to another gradient approximation:
+            # start a fresh history and FD-check the next step
+            self.reset_optimizer()
             self._last_fd_step = None
         return self
 

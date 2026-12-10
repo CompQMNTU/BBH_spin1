@@ -523,8 +523,8 @@ def test_ad_tail_step_fd_checks_the_gradient():
 
 
 def test_ad_tail_resume_fd_checks_the_first_step(tmp_path):
-    """Switching ad_tail on (or changing it) at a resume FD-checks the next step, even if the
-    checkpoint's last check is recent; resuming with the same ad_tail keeps the schedule."""
+    """Switching ad_tail on (or changing it) at a resume drops the L-BFGS history and FD-checks the
+    next step, even if the checkpoint's last check is recent; the same ad_tail keeps both."""
     psi = bp_state(2, steps=20)
     ck = str(tmp_path / "chain.pt")
     plain = chain(psi, 2, checkpoint=ck, fd_check_every=10)
@@ -532,7 +532,9 @@ def test_ad_tail_resume_fd_checks_the_first_step(tmp_path):
     plain._last_fd_step = 1  # as if step 1 had been checked
     plain.save(ck)
     tail = chain(psi, 2, ad_tail=10, checkpoint=ck, fd_check_every=10).load(ck)
+    assert not tail.optimizer.state_dict()["state"]  # L-BFGS history of the other gradient dropped
     assert "fd_check" in tail.step()
     same = chain(psi, 2, ad_tail=10, fd_check_every=10).load(ck)
+    assert same.optimizer.state_dict()["state"]  # same gradient: history kept
     assert "fd_check" not in same.step()
 
