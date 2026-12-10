@@ -40,7 +40,7 @@
   "theta_over_pi": 0.15,
   "D": 2,
   "seed": "bp:TETRA",
-  "out": "/tmp/contract_p22_unrolled_q_aoovzd/p22_unrolled/out",
+  "out": "/tmp/contract_p22_unrolled_wrwepy8i/p22_unrolled/out",
   "sym": "dense",
   "cell": "patch",
   "cell_dims": [
@@ -71,18 +71,21 @@
   ],
   "observables": true,
   "corr_rmax": 6,
-  "complex": false
+  "complex": false,
+  "window_checkpoint": false,
+  "bp_gates": null,
+  "ad_tail": null
  },
  "metadata": {
-  "git": "07f4ac9197911d29e645a519ed32148aadece355",
+  "git": "9702c68c18618bba71dc9f6798ed59abb6e9f49b",
   "git_dirty": true,
   "bbh_tri": "0.1.0",
   "yastn": "1.6.2.dev320+g7ed8ad0e6",
   "torch": "2.14.1+cu126",
   "numpy": "2.5.4",
   "python": "3.14.3",
-  "host": "hgpn01",
-  "time": "2026-12-01T09:25:18+00:00",
+  "host": "hgpn03",
+  "time": "2026-12-08T14:36:18+00:00",
   "threads": "1"
  },
  "init": {
@@ -100,15 +103,15 @@
  },
  "sessions": [
   {
-   "git": "07f4ac9197911d29e645a519ed32148aadece355",
+   "git": "9702c68c18618bba71dc9f6798ed59abb6e9f49b",
    "git_dirty": true,
    "bbh_tri": "0.1.0",
    "yastn": "1.6.2.dev320+g7ed8ad0e6",
    "torch": "2.14.1+cu126",
    "numpy": "2.5.4",
    "python": "3.14.3",
-   "host": "hgpn01",
-   "time": "2026-12-01T09:25:18+00:00",
+   "host": "hgpn03",
+   "time": "2026-12-08T14:36:18+00:00",
    "threads": "1",
    "options": {
     "task": "variational",
@@ -119,7 +122,7 @@
     "theta_over_pi": 0.15,
     "D": 2,
     "seed": "bp:TETRA",
-    "out": "/tmp/contract_p22_unrolled_q_aoovzd/p22_unrolled/out",
+    "out": "/tmp/contract_p22_unrolled_wrwepy8i/p22_unrolled/out",
     "sym": "dense",
     "cell": "patch",
     "cell_dims": [
@@ -150,11 +153,14 @@
     ],
     "observables": true,
     "corr_rmax": 6,
-    "complex": false
+    "complex": false,
+    "window_checkpoint": false,
+    "bp_gates": null,
+    "ad_tail": null
    }
   }
  ],
- "wall_time": 213.18485617637634,
+ "wall_time": 219.0738742351532,
  "history": [
   {
    "step": 1,
@@ -175,7 +181,7 @@
     14,
     16
    ],
-   "time": 6.08153772354126,
+   "time": 6.135869741439819,
    "chi": 8
   },
   {
@@ -196,7 +202,7 @@
    "ctm_sweeps": [
     13
    ],
-   "time": 2.6777071952819824,
+   "time": 2.744229555130005,
    "chi": 8
   },
   {
@@ -217,7 +223,7 @@
    "ctm_sweeps": [
     11
    ],
-   "time": 2.3818211555480957,
+   "time": 2.428957939147949,
    "chi": 8
   }
  ],
@@ -464,14 +470,14 @@
    },
    "correlation_lengths": {
     "h": [
-     0.7399874209744258,
-     0.7399874209744258,
-     0.7388021949236914
+     0.7399874209744264,
+     0.7399874209744264,
+     0.7388021949236917
     ],
     "v": [
-     0.7375009766623927,
-     0.7375009766623927,
-     0.7363788318804251
+     0.737500976662393,
+     0.737500976662393,
+     0.7363788318804259
     ]
    }
   }

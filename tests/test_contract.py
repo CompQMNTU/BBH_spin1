@@ -46,6 +46,9 @@ def test_fixture_cases_cover_the_contract():
     assert {"tri_up", "tri_down"} <= set(next(iter(recs["max_steps"]["validation"]["class_energies"].values())))
     c = recs["complex_seed"]
     assert c["options"]["complex"] is True and "J_chi" not in c and c["validation"]["chirality"]["mean_abs"] > 0
+    n = recs["sqrt3_fp_nnn"]
+    assert n["init"]["bp_gates"] == "nn" and n["options"]["ad"] == "fp" and n["cell"]["unique_sites"] == 3
+    assert {"nnn_d", "nnn_k1", "nnn_k2"} <= set(next(iter(n["validation"]["class_energies"].values())))
 
 
 @pytest.mark.parametrize("name", sorted(cc.CASES))

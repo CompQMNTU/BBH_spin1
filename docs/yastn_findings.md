@@ -61,7 +61,7 @@ On an infinite lattice a path's sites map to unit-cell tensors (`geometry.site2i
 | 4, 48 | 2.2 s | ≤ 0.07 s | 9.3 s each | 4.9 + 3.3 s | 34.4 + 26.1 s | 2.4 → 36.6 GB |
 | 5, 75 | 7.2 s | ≤ 0.35 s | 61, 73 s | — | — | — |
 
-The knight classes dominate: at D = 4 they make an AD evaluation 7× slower and 15× larger in memory, and at D = 5 a numpy measurement of them takes ~20× the CTM. The dense bond energy J S·S + K (S·S)² is evaluated as 12 separate window contractions (`measure.bbh_terms`: 3 for S·S, 9 for (S·S)²). One 2-site rdm per window (a single contraction, then traced with the 9×9 operator) would cut this ~12×; not implemented. Until then, NNN AD with knight terms is practical up to D ≈ 4 (CPU, ~37 GB at χ = 48).
+The knight classes dominate: at D = 4 they make an AD evaluation 7× slower and 15× larger in memory, and at D = 5 a numpy measurement of them takes ~20× the CTM. The dense bond energy J S·S + K (S·S)² was evaluated as 12 separate window contractions (`measure.bbh_terms`: 3 for S·S, 9 for (S·S)²). Since branch `sqrt3-nnn-start` it uses 8 (`measure.window_terms`: (J − K/2) S·S + (K/4) Q·Q + 4K/3, 3 + 5 products; spin-1 identity Q·Q = 4(S·S)² + 2 S·S − 16/3 for Q_ab = S_aS_b + S_bS_a − (4/3)δ_ab); at K = 0 it stays 3. `window_checkpoint: true` recomputes the windows in the backward pass instead of storing them (AD memory). One 2-site rdm per window (a single contraction, then traced with the 9×9 operator) would cut the work ~8× more; not implemented. Until then, NNN AD with knight terms is practical up to D ≈ 4 (CPU, ~37 GB at χ = 48).
 
 ## U4 — `fp_ctmrg` on TriangularLattice (resolved with a patch)
 

@@ -10,6 +10,8 @@ s1') as tensordot(O, rdm, axes=((0, 1, 2, 3), (1, 0, 3, 2))) / Tr rdm; checked a
 ``measure_nn`` on a complex state with a non-Hermitian operator.
 """
 
+import contextlib
+
 import numpy as np
 import yastn
 import yastn.tn.fpeps as fpeps
@@ -22,6 +24,21 @@ from .hamiltonian import energy_per_site
 RDM_CLASSES = ("h", "v", "d", "nnn_d")
 # energy pseudo-classes of the J_chi term (hamiltonian.Model): J_chi * mean chirality per triangle kind
 TRIANGLE_CLASSES = {"tri_up": "up", "tri_down": "down"}
+_WINDOW_CHECKPOINT = False  # set by window_checkpoint()
+
+
+@contextlib.contextmanager
+def window_checkpoint(on=True):
+    """Within this context, :func:`bond_energy` runs each knight-window contraction under
+    ``torch.utils.checkpoint`` when autograd records it: the window's intermediates are recomputed in
+    the backward pass instead of stored. Same values and gradient; less memory, one more forward
+    pass of the knight windows. The knight terms dominate AD memory at K != 0 (12 windows per bond)."""
+    global _WINDOW_CHECKPOINT
+    old, _WINDOW_CHECKPOINT = _WINDOW_CHECKPOINT, bool(on)
+    try:
+        yield
+    finally:
+        _WINDOW_CHECKPOINT = old
 
 
 def ctm_env(psi, chi, corner_tol=1e-12, max_sweeps=200, truncation_f=None, return_info=False):
@@ -70,13 +87,43 @@ def bbh_terms(ops, J, K):
     return out
 
 
+def window_terms(ops, J, K):
+    """(constant, [(coefficient, A, B)]) with J S·S + K (S·S)^2 = constant + sum coefficient A ⊗ B,
+    in the fewest products of single-site operators of definite charge: 3 for S·S and 5 for Q·Q.
+
+    With Q_ab = S_a S_b + S_b S_a - (4/3) delta_ab, spin 1 gives Q·Q = 4 (S·S)^2 + 2 S·S - 16/3, so
+    h = (J - K/2) S·S + (K/4) Q·Q + 4K/3 (8 window contractions per bond instead of the 12 of
+    :func:`bbh_terms`). With C± = S± Sz + Sz S±:
+    Q·Q = S+² ⊗ S-² + S-² ⊗ S+² + C+ ⊗ C- + C- ⊗ C+ + (2/3) (3 Sz² - 2) ⊗ (3 Sz² - 2).
+    """
+    if K == 0:
+        return 0.0, bbh_terms(ops, J, 0)
+    Sz, Sp, Sm = ops.sz(), ops.sp(), ops.sm()
+    a = J - K / 2
+    out = [(a * c, X, Y) for c, X, Y in [(1.0, Sz, Sz), (0.5, Sp, Sm), (0.5, Sm, Sp)]] if a != 0 else []
+    Cp, Cm = Sp @ Sz + Sz @ Sp, Sm @ Sz + Sz @ Sm
+    T0 = 3 * (Sz @ Sz) - 2 * ops.I()
+    out += [(K / 4 * c, X, Y) for c, X, Y in [(1.0, Sp @ Sp, Sm @ Sm), (1.0, Sm @ Sm, Sp @ Sp), (1.0, Cp, Cm),
+                                             (1.0, Cm, Cp), (2 / 3, T0, T0)]]
+    return 4 * K / 3, out
+
+
 def bond_energy(psi, env, ops, bond, cls, J, K):
     """<J S·S + K (S·S)^2> on one bond."""
     if cls in RDM_CLASSES:
         return rdm_expectation(operators.h_bond(ops, J, K), bond_rdm(psi, env, bond, cls))
-    terms = (operators.two_site_terms(ops, operators.h_bond(ops, J, K)) if operators.is_matrix_built(ops)
-             else bbh_terms(ops, J, K))  # SymSpin1: S+ has no definite charge
-    return sum(c * env.measure_nsite_exact(A, B, sites=list(bond)) for c, A, B in terms)
+    if operators.is_matrix_built(ops):  # SymSpin1: S+ has no definite charge
+        const, terms = 0.0, operators.two_site_terms(ops, operators.h_bond(ops, J, K))
+    else:
+        const, terms = window_terms(ops, J, K)
+    window = lambda A, B: env.measure_nsite_exact(A, B, sites=list(bond))
+    if _WINDOW_CHECKPOINT:
+        import torch
+        if torch.is_grad_enabled():
+            from torch.utils.checkpoint import checkpoint
+            plain = window
+            window = lambda A, B: checkpoint(plain, A, B, use_reentrant=False)
+    return const + sum(c * window(A, B) for c, A, B in terms)
 
 
 def triangle_chirality(env, ops, sites):

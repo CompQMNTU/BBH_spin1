@@ -474,3 +474,67 @@ def test_line_scan_fd_checks_a_zeroed_gradient(psi_d3):
     out = var.line_scan(chain(psi_d3, 3), steps=(1e-4,))
     assert "fd_check" in out and len(out["fd_check"]) == 3
     assert out["scan"][0]["dE"] < 0
+
+
+def test_ad_tail_gradient_converges_to_the_unrolled_one():
+    """ad_tail=k: CTM converged without the graph, then backpropagation through k sweeps only. Same
+    loss as full unrolling (both at the fixed point); the gradient error falls with k, and at k = 12
+    it agrees with the full one to < 1e-8. (2, 2), complex, K != 0 (knight windows)."""
+    from bbh_tri import runs
+    model = Model(0.194 * np.pi, J2=0.2)
+    psi = runs.seed_state("STRIPE", 2, model.theta, cell="patch", cell_dims=[2, 2], noise=0.3, complex_=True)
+    ops = var.torch_ops(dtype="complex128")
+
+    def grad(**kw):
+        ch = var.Chain(var.convert(psi, ops.config), model, ops, 8, **kw)
+        with exact_svd_backward(ch.kept_degenerate):
+            E, _ = ch.loss()
+            E.backward()
+        return ch, float(E), torch.cat([p.grad.flatten() for p in ch.params])
+
+    _, E_full, g_full = grad()
+    errs = {}
+    for k in (2, 6, 12):
+        ch, E, g = grad(ad_tail=k)
+        assert E == pytest.approx(E_full, abs=1e-8)
+        assert len(ch.sweeps) == 1 and ch.sweeps[0] <= ch.ctm_fwd["max_sweeps"]
+        errs[k] = float((g - g_full).norm() / g_full.norm())
+    # job 521366: {2: 4.5e-3, 6: 3.7e-6, 12: 1.1e-10}, i.e. ~10x per sweep on this state
+    assert errs[2] > errs[6] > errs[12] and errs[6] < 1e-4 and errs[12] < 1e-8, errs
+    with exact_svd_backward(ch.kept_degenerate):
+        ch._closure()  # stores the gradient that check_gradient compares, as step() does
+    ok, checks, tol = ch.check_gradient()
+    assert ok, (checks, tol)
+    assert runs.VARIATIONAL["ad_tail"] is None  # opt-in; default unchanged
+
+
+def test_ad_tail_refused_with_fp_or_below_one():
+    psi = bp_state(2, steps=5)
+    for kw in ({"ad": "fp", "ad_tail": 5}, {"ad_tail": 0}):
+        with pytest.raises(ValueError, match="ad_tail"):
+            chain(psi, 2, **kw)
+
+
+def test_ad_tail_step_fd_checks_the_gradient():
+    """step() FD-checks an ad_tail gradient on the first step (as for zeroed pairs)."""
+    ch = chain(bp_state(2, steps=20), 2, ad_tail=10)
+    e = ch.step()
+    assert "fd_check" in e and len(e["ctm_sweeps"]) == e["evals"]
+
+
+def test_ad_tail_resume_fd_checks_the_first_step(tmp_path):
+    """Switching ad_tail on (or changing it) at a resume drops the L-BFGS history and FD-checks the
+    next step, even if the checkpoint's last check is recent; the same ad_tail keeps both."""
+    psi = bp_state(2, steps=20)
+    ck = str(tmp_path / "chain.pt")
+    plain = chain(psi, 2, checkpoint=ck, fd_check_every=10)
+    plain.step()
+    plain._last_fd_step = 1  # as if step 1 had been checked
+    plain.save(ck)
+    tail = chain(psi, 2, ad_tail=10, checkpoint=ck, fd_check_every=10).load(ck)
+    assert not tail.optimizer.state_dict()["state"]  # L-BFGS history of the other gradient dropped
+    assert "fd_check" in tail.step()
+    same = chain(psi, 2, ad_tail=10, fd_check_every=10).load(ck)
+    assert same.optimizer.state_dict()["state"]  # same gradient: history kept
+    assert "fd_check" not in same.step()
+
