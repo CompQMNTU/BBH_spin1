@@ -20,6 +20,8 @@ Cases (no ``status: "time"`` case: the harness rejects a max_hours stop by desig
   ``J_chi`` and the class energies 'tri_up', 'tri_down').
 - ``complex_seed``: sqrt3 cell, ``ad: unrolled``, real seed AFM3_120 made complex (``complex: true``)
   at J_chi = 0: complex state, non-zero ``validation.chirality``, no top-level ``J_chi``.
+- ``sqrt3_fp_nnn``: sqrt3 cell, ``ad: fp``, J2 != 0, seed bp:AFQ with ``complex: true`` (NN-only BP start:
+  ``init.bp_gates = "nn"``; NNN class energies on sqrt3).
 """
 import json
 import os
@@ -37,6 +39,8 @@ CASES = {
     "max_steps": {**_COMMON, "theta_over_pi": 0.194, "J_chi": -0.2, "seed": "AFM3_120", "cell": "sqrt3",
                   "ad": "unrolled", "max_steps": 2},
     "complex_seed": {**_COMMON, "theta_over_pi": 0.1, "seed": "AFM3_120", "cell": "sqrt3", "ad": "unrolled",
+                     "complex": True, "max_steps": 2},
+    "sqrt3_fp_nnn": {**_COMMON, "theta_over_pi": 0.194, "J2": 0.2, "seed": "bp:AFQ", "cell": "sqrt3", "ad": "fp",
                      "complex": True, "max_steps": 2},
 }
 

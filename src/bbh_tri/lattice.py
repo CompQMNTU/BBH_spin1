@@ -169,6 +169,12 @@ def gate_paths(geo, bond):
     return [p for p in paths(geo, bond) if len({geo.site2index(s) for s in p}) == len(p)]
 
 
+def nnn_routable(geo):
+    """Whether every NNN bond of ``geo`` has a gate path (:func:`gate_paths`), i.e. whether NNN
+    gates (evolution with J2, K2) can run on this cell. False on sqrt3, True on (2, 2), (3, 3), (6, 6)."""
+    return all(gate_paths(geo, bd) for cls in NNN_CLASSES for bd in bonds(geo, cls))
+
+
 def path(geo, bond, variant=0):
     """One path of :func:`gate_paths`, chosen cyclically by ``variant``."""
     ps = gate_paths(geo, bond)

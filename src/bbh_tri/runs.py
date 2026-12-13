@@ -23,7 +23,13 @@ STRIPE_V an even column count) and, with it, ``ad: unrolled``. TETRA is complex.
 
 Complex states: a seed with complex entries (TETRA, or a saved complex state) stays complex, and with
 ``J_chi`` != 0 every seed is made complex (the chirality term is complex; a real state cannot carry
-chirality). ``complex: true`` makes any seed complex at any J_chi and adds complex noise (relative size
+chirality).
+
+BP starts on cells without NNN gate paths (sqrt3): with J2 or K2 != 0, ``bp`` and ``bp:...`` evolve
+with the NN (and J_chi) terms only; the chain then optimizes the full H (the BP state is only a start).
+Option ``bp_gates: nn`` (default null) does the same on every cell, e.g. on (2, 2), where the BP start
+with NNN gates takes > 1 h per tau at D = 3. The record says so: ``init.bp_gates = "nn"`` (absent when
+the BP start used the full H, or for other seeds). Before, these seeds raised ("no square-NN path"). ``complex: true`` makes any seed complex at any J_chi and adds complex noise (relative size
 ``noise``) to every entry: at J_chi = 0 the energy is even under complex conjugation (time reversal),
 so its gradient at a real state has no imaginary part and a real start stays real; the noise lets a
 chain reach a state that breaks time reversal (e.g. a chiral one). Default false: real seeds stay real.
@@ -49,7 +55,8 @@ VARIATIONAL = {**COMMON, **NNN, "theta_over_pi": None, "D": None, "seed": None, 
                "ad": "unrolled", "device": "cpu", "max_hours": None, "tol_E": 1e-8, "tol_grad": 1e-6,
                "stall_window": 5, "stall_min_evals": 25, "stall_gain": 2e-8,
                "validate": True, "validate_chi": None, "validate_reserve_hours": 0, "schedule": None,
-               "observables": True, "corr_rmax": 6, "complex": False}
+               "observables": True, "corr_rmax": 6, "complex": False,
+               "window_checkpoint": False, "bp_gates": None, "ad_tail": None}
 
 # gradient of the CTM energy (variational.Chain): backpropagation through every sweep, or implicit
 # differentiation of the fixed point (fp_ctmrg; docs/ad_workflow.md §3)
@@ -63,7 +70,7 @@ VALIDATE = {**COMMON, **NNN, "state": None, "theta_over_pi": None, "sym": "dense
 
 SEED = {**COMMON, **NNN, "seed": None, "D": None, "theta_over_pi": None, "sym": "dense", "cell": "sqrt3", "cell_dims": None,
         "out": None,
-        "noise": 1e-3, "rng": 0, "schedule": None, "complex": False}
+        "noise": 1e-3, "rng": 0, "schedule": None, "complex": False, "bp_gates": None}
 
 LINE_SCAN = {**COMMON, **NNN, "state": None, "theta_over_pi": None, "sym": "dense", "chi": None, "out": None,
              "steps": [1e-4, 3e-4, 1e-3, 3e-3, 1e-2], "max_sweeps": 60, "device": "cpu"}
@@ -121,7 +128,8 @@ def chi_list(chi, D):
 # ---- seeds --------------------------------------------------------------------------------
 
 def seed_state(spec, D, theta, sym="dense", noise=1e-3, rng=0, cell="sqrt3", schedule=None, cell_dims=None,
-               deadline=None, partial=None, partial_id=None, J2=0.0, K2=0.0, J_chi=0.0, complex_=False):
+               deadline=None, partial=None, partial_id=None, J2=0.0, K2=0.0, J_chi=0.0, complex_=False,
+               bp_gates=None):
     """Numpy-backend PEPS at bond dimension D from a seed spec (module docstring). ``cell``,
     ``cell_dims``: ``lattice.geometry`` arguments for product-state seeds (a saved state brings its
     own geometry).
@@ -131,9 +139,20 @@ def seed_state(spec, D, theta, sym="dense", noise=1e-3, rng=0, cell="sqrt3", sch
     ``partial`` and ``partial_id`` (any JSON value naming the inputs) continues from it at the
     first unfinished tau; one with another ``partial_id`` starts afresh.
 
-    ``complex_``: complex128 tensors and complex noise on every entry (module docstring)."""
+    ``complex_``: complex128 tensors and complex noise on every entry (module docstring).
+    ``bp_gates``: None (NNN gates where the cell has paths for them) or "nn" (BP start with the NN
+    terms only on every cell; module docstring)."""
     from . import evolve, lattice, operators, states, variational as var
     from .hamiltonian import Model
+
+    _check_bp_gates(bp_gates)
+
+    def evolve_model(geom):  # NN-only BP start where NNN gates cannot run, or on request (module docstring)
+        if (J2 or K2) and (bp_gates == "nn" or not lattice.nnn_routable(geom)):
+            why = "bp_gates = nn" if bp_gates == "nn" else "no NNN gate paths on this cell"
+            print(f"seed: {why}; BP start with the NN terms only, the chain optimizes the full H", flush=True)
+            return Model(theta, J_chi=J_chi)
+        return Model(theta, J2=J2, K2=K2, J_chi=J_chi)
 
     def product(name):  # AFM3 depends on the couplings; the other product seeds are fixed
         if name == "AFM3":
@@ -162,7 +181,7 @@ def seed_state(spec, D, theta, sym="dense", noise=1e-3, rng=0, cell="sqrt3", sch
             done = 0
         if J_chi or complex_:
             psi = _complex(psi)
-        res = evolve.evolve(psi, Model(theta, J2=J2, K2=K2, J_chi=J_chi), ops, D, schedule=taus[done:], deadline=deadline)
+        res = evolve.evolve(psi, evolve_model(psi.geometry), ops, D, schedule=taus[done:], deadline=deadline)
         if res.timed_out:
             if partial is None:
                 raise ValueError("seed_state: a deadline needs a partial path to keep the evolution")
@@ -219,7 +238,8 @@ def run_seed(cfg):
     from . import measure, operators, evolve
     model = model_of(o)
     psi = seed_state(o["seed"], o["D"], model.theta, o["sym"], o["noise"], o["rng"], o["cell"], o["schedule"], o["cell_dims"],
-                     J2=model.J2, K2=model.K2, J_chi=model.J_chi, complex_=bool(o["complex"]))
+                     J2=model.J2, K2=model.K2, J_chi=model.J_chi, complex_=bool(o["complex"]),
+                     bp_gates=o["bp_gates"])
     ops = operators.spin1(o["sym"])
     E, _ = measure.energy(psi, measure.ctm_env(psi, evolve.default_chi(o["D"])), ops, model)
     io.save_state(o["out"], psi)
@@ -274,7 +294,7 @@ def run_variational(cfg, log=print):
     # the optimization stops early enough to leave validate_reserve_hours for the validation
     opt_deadline = deadline - 3600 * float(o["validate_reserve_hours"] or 0) if deadline is not None else None
     os.makedirs(os.path.dirname(out) or ".", exist_ok=True)  # Chain.save does not create it
-    run_info = _run_provenance(out, o)  # checked here, written once the checkpoints pass too
+    run_info = _run_provenance(out, o, bp_gates=bp_gates(o))  # checked here, written once the checkpoints pass too
     stages_path = f"{out}.stages.json"
     stages = io.read_json(stages_path) if os.path.exists(stages_path) else []
     if [s["chi"] for s in stages] != chis[:len(stages)]:
@@ -286,7 +306,8 @@ def run_variational(cfg, log=print):
     def make_chain(k, psi):
         ck = _stage_checkpoint(out, chis, k)
         return var.Chain(psi, model, ops, chis[k], max_sweeps=o["max_sweeps"], ad=o["ad"],
-                         checkpoint=ck, log=lambda s: log(f"[chi {chis[k]}] {s}" if len(chis) > 1 else s))
+                         window_checkpoint=bool(o["window_checkpoint"]), ad_tail=o["ad_tail"], checkpoint=ck,
+                         log=lambda s: log(f"[chi {chis[k]}] {s}" if len(chis) > 1 else s))
 
     def load_chain(k):
         """Chain resumed from stage k's checkpoint; Chain.load raises if it was made for another
@@ -325,7 +346,7 @@ def run_variational(cfg, log=print):
             partial = f"{out}.seed.pkl"  # an evolving seed cut by the deadline; resumed by the next run
             psi = (seed_state(o["seed"], D, theta, o["sym"], o["noise"], o["rng"], o["cell"], o["schedule"], o["cell_dims"],
                               deadline=opt_deadline, partial=partial, J2=model.J2, K2=model.K2, J_chi=model.J_chi,
-                              complex_=bool(o["complex"]),
+                              complex_=bool(o["complex"]), bp_gates=o["bp_gates"],
                               partial_id={**run_info["init"], "D": D, **model_id(o), "sym": o["sym"]})
                    if k == 0 else io.load_state(_stage_checkpoint(out, chis, k - 1), np_config))
             if psi is None:
@@ -394,7 +415,29 @@ def run_variational(cfg, log=print):
     return rec
 
 
-def _run_provenance(out, o):
+def _check_bp_gates(value):
+    if value not in (None, "nn"):
+        raise ValueError(f"bp_gates must be null (NNN gates where the cell has paths) or 'nn', not {value!r}")
+
+
+def bp_gates(o):
+    """"nn" when the seed of options ``o`` is a BP start (``bp``, ``bp:NAME``, ``bp:PATH``) with J2 or
+    K2 != 0 that evolves with the NN terms only: on a cell without NNN gate paths, or with option
+    ``bp_gates: nn``; else None. The cell is the saved state's for ``bp:PATH``, else ``cell``/``cell_dims``."""
+    from . import lattice, operators
+    _check_bp_gates(o.get("bp_gates"))
+    spec = o["seed"]
+    if not (spec == "bp" or spec.startswith("bp:")) or not (float(o.get("J2") or 0) or float(o.get("K2") or 0)):
+        return None
+    if o.get("bp_gates") == "nn":
+        return "nn"
+    src = spec[3:]
+    geo = (io.load_state(src, operators.spin1(o["sym"]).config).geometry if src and os.path.exists(src)
+           else lattice.geometry(o["cell"], dims=o["cell_dims"]))
+    return None if lattice.nnn_routable(geo) else "nn"
+
+
+def _run_provenance(out, o, bp_gates=None):
     """Contents of OUT.run.json (the caller appends this session and writes it): the options that
     made the initial state and one record per session (each invocation that resumes or rewrites the
     chain: metadata and resolved options; stages name the session that ended them), so that a chain
@@ -405,7 +448,9 @@ def _run_provenance(out, o):
     init = json.loads(json.dumps({k: o[k] for k in INIT_KEYS}))  # as stored (tuples become lists)
     if o.get("complex"):  # only when set, so that the records of real runs stay unchanged
         init["complex"] = True
-    keys = INIT_KEYS + ("complex",)
+    if bp_gates:  # only when the BP start leaves out terms of H (bp_gates)
+        init["bp_gates"] = bp_gates
+    keys = INIT_KEYS + ("complex", "bp_gates")
     if os.path.exists(path) and os.path.exists(f"{out}.pt"):  # no checkpoint: an earlier start failed
         info = io.read_json(path)
         old = {k: info["init"].get(k) for k in keys}  # unverified ones too: the first claim binds

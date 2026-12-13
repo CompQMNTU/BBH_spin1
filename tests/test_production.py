@@ -97,14 +97,15 @@ def test_product_seed_on_a_nondefault_cell():
 
 
 def test_nnn_options_reach_the_seed_and_its_record(tmp_path):
-    """J2, K2 are task options; a bp seed with them evolves with NNN gates, which need a patch cell."""
+    """J2, K2 are task options. A bp seed with them evolves with NNN gates on a patch cell; on sqrt3
+    (no NNN gate paths) the BP start uses the NN terms only (test_nnn.py)."""
     r = runs.run_seed({"seed": "FQ", "D": 1, "theta_over_pi": 0.3, "J2": 0.2, "K2": -0.1, "cell": "patch",
                        "cell_dims": [2, 2], "out": str(tmp_path / "fq.pkl")})
     assert (r["J2"], r["K2"]) == (0.2, -0.1)
     assert r["energy_chi_D2"] == pytest.approx(states.product_energy(Model(0.3 * np.pi, J2=0.2, K2=-0.1),
                                                                      states.seed_vectors("FQ")), abs=1e-12)
-    with pytest.raises(ValueError, match="patch cell"):
-        runs.seed_state("bp:FQ", 2, 0.3 * np.pi, schedule=[0.1], J2=0.2)  # sqrt3 (patch-cell runs: test_nnn.py)
+    psi = runs.seed_state("bp:FQ", 2, 0.3 * np.pi, schedule=[0.1], J2=0.2)  # sqrt3: NN-only BP start, no error
+    assert max(d for s in psi.sites() for d in psi[s].get_shape()[:4]) == 2
 
 
 def test_scan_records_without_nnn_fields_read_as_nn_sqrt3():
